@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4-5：优化器演进与分布式训练</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+:root{
+  --paper:#F7F8FA;
+  --panel:#FFFFFF;
+  --ink:#15171C;
+  --ink-soft:#5C6373;
+  --ink-faint:#8A90A0;
+  --rule:#DDE1E8;
+  --indigo:#2F3E7E;
+  --indigo-soft:#E9ECF8;
+  --teal:#116366;
+  --plum:#6B3E6E;
+  --amber:#B07C10;
+  --amber-soft:rgba(176,124,16,.10);
+  --good:#2E7D5B;
+  --bad:#9A5B5B;
+  --code-bg:#EEF0F4;
+  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
+  --sans:"Noto Sans SC",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#111319; --panel:#171A21; --ink:#E5E7EE; --ink-soft:#A0A6B6;
+    --ink-faint:#6E7588; --rule:#2A2F3A; --indigo:#93A2E8; --indigo-soft:#232842;
+    --teal:#6BBDBD; --plum:#C39AC6; --amber:#D9A63A;
+    --amber-soft:rgba(217,166,58,.12); --good:#5FB98F; --bad:#D98A8A;
+    --code-bg:#1B1F27;
+  }
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.82;
+  padding-block:0; padding-inline:0; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:920px;margin-inline:auto;padding-block:56px 110px;padding-inline:32px}
+
+.cover{margin-bottom:44px;padding-bottom:30px;border-bottom:2px solid var(--ink)}
+.kicker{font:600 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--indigo);margin:0 0 16px}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(29px,4.4vw,42px);line-height:1.24;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{font-size:16.5px;color:var(--ink-soft);margin:16px 0 0;line-height:1.75;max-width:65ch}
+.meta{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px;font:500 11px/1 var(--mono);color:var(--ink-faint)}
+
+.thesis{background:var(--indigo-soft);border:1px solid color-mix(in srgb,var(--indigo) 22%,transparent);border-radius:10px;padding:20px 22px;margin:30px 0 32px}
+.thesis p{margin:0;font-size:16px;line-height:1.8}
+.thesis p+p{margin-top:9px}
+.thesis b{color:var(--indigo)}
+
+.toc{border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:18px 20px;margin:0 0 20px}
+.toc h4{margin:0 0 12px;font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+.toc ol{margin:0;padding-inline-start:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
+.toc li{margin:0}
+.toc a{display:flex;gap:9px;align-items:baseline;padding:5px 0;color:var(--ink-soft);text-decoration:none;font-size:13.5px;border-bottom:1px solid transparent;transition:.2s}
+.toc a:hover{color:var(--indigo);border-bottom-color:color-mix(in srgb,var(--indigo) 30%,transparent)}
+.toc .n{font:600 10px/1 var(--mono);color:var(--ink-faint);flex:none;min-width:16px}
+
+section{margin-top:58px;scroll-margin-top:24px}
+.sec-head{display:flex;align-items:baseline;gap:13px;margin-bottom:6px}
+.sec-num{font:600 11px/1 var(--mono);color:var(--ink-faint);border:1px solid var(--rule);border-radius:4px;padding:5px 7px;flex:none}
+h2{font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.sec-lead{color:var(--ink-soft);font-size:14.5px;margin:11px 0 20px;padding-inline-start:40px}
+
+h3.sub{
+  font-family:var(--serif);font-size:18.5px;font-weight:700;line-height:1.5;
+  margin:38px 0 16px;padding-inline-start:0;letter-spacing:-.01em;
+}
+h3.sub .tag{
+  font:600 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--amber);margin-inline-end:11px;vertical-align:1px;
+  background:var(--amber-soft);padding:3px 6px;border-radius:3px;
+}
+h4{font-size:14px;font-weight:700;margin:22px 0 8px;line-height:1.5}
+
+p{margin:0 0 13px}
+strong,b{font-weight:700}
+em{color:var(--plum);font-style:italic}
+
+.eq{
+  background:var(--code-bg);border-radius:6px;padding:12px 16px;
+  font-family:var(--mono);font-size:13px;overflow-x:auto;
+  margin:14px 0;line-height:1.8;color:var(--ink-soft);
+  border-left:3px solid var(--rule);
+}
+
+.critical{
+  font-size:15.5px;font-weight:700;color:var(--indigo);line-height:1.8;
+  background:var(--indigo-soft);padding:14px 16px;margin:18px 0;border-left:4px solid var(--indigo);border-radius:4px;
+}
+
+.key-insight{
+  font-size:15px;font-weight:600;color:var(--plum);line-height:1.75;
+  background:color-mix(in srgb,var(--plum) 10%,transparent);padding:12px 16px;margin:16px 0;border-left:3px solid var(--plum);border-radius:4px;
+}
+
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.compare>div{border:1px solid var(--rule);border-radius:8px;padding:16px;background:var(--panel)}
+.compare h4{margin-top:0;font-size:13px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
+.compare ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.7}
+.compare li{margin:6px 0}
+
+ul,ol{margin:0 0 13px;padding-inline-start:22px}
+li{margin:5px 0}
+
+code{
+  background:var(--code-bg);padding:2px 6px;border-radius:3px;
+  font-family:var(--mono);font-size:13.5px;color:var(--ink);
+}
+
+a{color:var(--indigo);text-decoration:underline;text-decoration-skip-ink:auto}
+a:hover{color:var(--plum)}
+
+.grid{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:9px;overflow:hidden;margin:16px 0}
+.row{display:grid;grid-template-columns:140px 1fr;background:var(--panel)}
+.row>.k{font:600 11px/1.5 var(--mono);letter-spacing:.05em;color:var(--ink-faint);padding:13px 0 13px 15px;background:color-mix(in srgb,var(--panel) 92%,var(--ink) 3%);text-transform:uppercase}
+.row>.v{padding:13px 0 13px 15px;color:var(--ink-soft);font-size:14px}
+
+.diagram{
+  background:var(--panel);border:1px solid var(--rule);border-radius:8px;
+  padding:16px;margin:18px 0;font-family:var(--mono);font-size:12px;
+  overflow-x:auto;line-height:1.6;color:var(--ink-soft);
+}
+
+.divider{height:1px;background:var(--rule);margin:40px 0}
+
+.src{font-size:13px;color:var(--ink-faint);margin-top:8px;font-style:italic}
+
+.highlight{background:var(--amber-soft);padding:2px 5px;border-radius:3px;color:var(--amber);font-weight:700;}
+
+.summary{
+  background:color-mix(in srgb,var(--good) 10%,transparent);border-left:4px solid var(--good);
+  padding:14px 16px;margin:32px 0;border-radius:4px;font-size:15px;line-height:1.8;
+}
+.summary strong{color:var(--good)}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<!-- 封面 -->
+<div class="cover">
+  <div class="kicker">Week 4-5 完整学习报告</div>
+  <h1>优化器演进与分布式训练</h1>
+  <p class="sub">从 SGD 的病态曲率困境出发，经过 Momentum、Adam、AdamW 的优化器演进，再到 DP/DDP/FSDP 的分布式训练方案——完整理解现代深度学习的两大核心基础。非专业人士友好版，力求用直观的语言说清楚每个"为什么"。</p>
+  <div class="meta">
+    <span>📅 2026-11-09 ~ 2026-11-13</span>
+    <span>👥 受众：全技术线 + 非算法同事</span>
+    <span>📚 参考资源：Ruder 优化器综述 + 知乎 All-Reduce 图示</span>
+  </div>
+</div>
+
+<div class="thesis">
+  <p><b>两大根本问题：</b> 现代深度学习训练的瓶颈分为两类——第一，<em>单一学习率在病态曲率下两头不讨好</em>（Week 4：优化器演进从 SGD 到 AdamW），第二，<em>单张 GPU 显存无法容纳整个模型与优化器状态</em>（Week 5：分布式训练从 DP 到 FSDP）。本文档从数学原理和工程实现两个维度推导这两类问题的解决方案。</p>
+</div>
+
+<!-- 目录 -->
+<div class="toc">
+  <h4>内容导航</h4>
+  <ol>
+    <li><a href="#w5-p1"><span class="n">1</span> DP 的困境</a></li>
+    <li><a href="#w5-p2"><span class="n">2</span> DDP 的多进程</a></li>
+    <li><a href="#w5-p3"><span class="n">3</span> Ring All-Reduce</a></li>
+    <li><a href="#w5-p4"><span class="n">4</span> FSDP 的分片</a></li>
+    <li><a href="#w5-p5"><span class="n">5</span> Accelerate 框架</a></li>
+    <li><a href="#summary"><span class="n">6</span> 总结与展望</a></li>
+  </ol>
+</div>
+
+<section id="intro">
+<h2 style="margin-top:0">Week 5 前提回顾</h2>
+<p><strong>核心问题：14B 模型需要 224GB 显存，但单张 A100 只有 80GB。</strong> Week 4 证明了 Optimizer State 吃掉了 75% 的显存（168GB），远超单卡容量。这周的任务是：如何用多张 GPU 协同训练同一个模型？答案经历了从 DP 到 DDP 再到 FSDP 的演进，每一步都解决了前一个方案的关键缺陷。</p>
+</section>
+
+<!-- ========== WEEK 5 CONTENT ========== -->
+
+<section id="w5-p1">
+<div class="sec-head"><div class="sec-num">1</div><h2>DP 的困境</h2></div>
+<p class="sec-lead">最朴素的多卡方案，为什么无法真正并行</p>
+
+<h3 class="sub"><span class="tag">问题</span> 单进程多线程的瓶颈</h3>
+
+<p>DataParallel 的想法很直接：一个 Python 进程，多个线程控制多张 GPU，每张 GPU 各自计算一部分数据，然后汇总到 GPU 0。</p>
+
+<div class="diagram">
+GPU 0 ──[计算]──┐
+GPU 1 ──[计算]──┼─→ GPU 0 汇总 → 优化器更新 → 广播
+GPU 2 ──[计算]──┼─→ （接收所有梯度）
+GPU 3 ──[计算]──┘

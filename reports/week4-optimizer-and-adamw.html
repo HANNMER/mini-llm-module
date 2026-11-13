@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4：优化器演进与 AdamW 手撕实战</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+:root{
+  --paper:#F7F8FA;
+  --panel:#FFFFFF;
+  --ink:#15171C;
+  --ink-soft:#5C6373;
+  --ink-faint:#8A90A0;
+  --rule:#DDE1E8;
+  --indigo:#2F3E7E;
+  --indigo-soft:#E9ECF8;
+  --teal:#116366;
+  --plum:#6B3E6E;
+  --amber:#B07C10;
+  --amber-soft:rgba(176,124,16,.10);
+  --good:#2E7D5B;
+  --bad:#9A5B5B;
+  --code-bg:#EEF0F4;
+  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
+  --sans:"Noto Sans SC",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#111319; --panel:#171A21; --ink:#E5E7EE; --ink-soft:#A0A6B6;
+    --ink-faint:#6E7588; --rule:#2A2F3A; --indigo:#93A2E8; --indigo-soft:#232842;
+    --teal:#6BBDBD; --plum:#C39AC6; --amber:#D9A63A;
+    --amber-soft:rgba(217,166,58,.12); --good:#5FB98F; --bad:#D98A8A;
+    --code-bg:#1B1F27;
+  }
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.82;
+  padding-block:0; padding-inline:0; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:900px;margin-inline:auto;padding-block:56px 110px;padding-inline:32px}
+
+.cover{margin-bottom:44px;padding-bottom:30px;border-bottom:2px solid var(--ink)}
+.kicker{font:600 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--indigo);margin:0 0 16px}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(29px,4.4vw,42px);line-height:1.24;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{font-size:16.5px;color:var(--ink-soft);margin:16px 0 0;line-height:1.75;max-width:60ch}
+.meta{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px;font:500 11px/1 var(--mono);color:var(--ink-faint)}
+
+.thesis{background:var(--indigo-soft);border:1px solid color-mix(in srgb,var(--indigo) 22%,transparent);border-radius:10px;padding:20px 22px;margin:30px 0 32px}
+.thesis p{margin:0;font-size:16px;line-height:1.8}
+.thesis p+p{margin-top:9px}
+.thesis b{color:var(--indigo)}
+
+.toc{border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:18px 20px;margin:0 0 20px}
+.toc h4{margin:0 0 12px;font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+.toc ol{margin:0;padding-inline-start:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
+.toc li{margin:0}
+.toc a{display:flex;gap:9px;align-items:baseline;padding:5px 0;color:var(--ink-soft);text-decoration:none;font-size:13.5px;border-bottom:1px solid transparent;transition:.2s}
+.toc a:hover{color:var(--indigo);border-bottom-color:color-mix(in srgb,var(--indigo) 30%,transparent)}
+.toc .n{font:600 10px/1 var(--mono);color:var(--ink-faint);flex:none;min-width:16px}
+
+section{margin-top:58px;scroll-margin-top:24px}
+.sec-head{display:flex;align-items:baseline;gap:13px;margin-bottom:6px}
+.sec-num{font:600 11px/1 var(--mono);color:var(--ink-faint);border:1px solid var(--rule);border-radius:4px;padding:5px 7px;flex:none}
+h2{font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.sec-lead{color:var(--ink-soft);font-size:14.5px;margin:11px 0 20px;padding-inline-start:40px}
+
+h3.sub{
+  font-family:var(--serif);font-size:18.5px;font-weight:700;line-height:1.5;
+  margin:38px 0 16px;padding-inline-start:0;letter-spacing:-.01em;
+}
+h3.sub .tag{
+  font:600 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--amber);margin-inline-end:11px;vertical-align:1px;
+  background:var(--amber-soft);padding:3px 6px;border-radius:3px;
+}
+h3.sub[data-t="qa"] .tag{color:var(--indigo)}
+h4{font-size:14px;font-weight:700;margin:22px 0 8px;line-height:1.5}
+
+p{margin:0 0 13px}
+strong,b{font-weight:700}
+em{color:var(--plum);font-style:italic}
+
+.eq{
+  background:var(--code-bg);border-radius:6px;padding:11px 14px;
+  font-family:var(--mono);font-size:13.5px;overflow-x:auto;
+  margin:13px 0;line-height:1.6;color:var(--ink-soft);
+}
+
+.note{
+  background:color-mix(in srgb,var(--teal) 8%,transparent);border-left:3px solid var(--teal);
+  padding:13px 16px;margin:16px 0;border-radius:4px;font-size:14.5px;line-height:1.7;
+}
+.note strong{color:var(--teal)}
+
+.insight{
+  background:color-mix(in srgb,var(--plum) 8%,transparent);border-left:3px solid var(--plum);
+  padding:13px 16px;margin:16px 0;border-radius:4px;font-size:14.5px;line-height:1.7;
+}
+.insight strong{color:var(--plum)}
+
+.highlight{
+  background:var(--amber-soft);padding:2px 5px;border-radius:3px;color:var(--amber);font-weight:700;
+}
+
+.critical{
+  font-size:15.5px;font-weight:700;color:var(--indigo);line-height:1.8;
+  background:var(--indigo-soft);padding:14px 16px;margin:18px 0;border-left:4px solid var(--indigo);border-radius:4px;
+}
+
+.key-insight{
+  font-size:15px;font-weight:600;color:var(--plum);line-height:1.75;
+  background:color-mix(in srgb,var(--plum) 10%,transparent);padding:12px 16px;margin:16px 0;border-left:3px solid var(--plum);border-radius:4px;
+}
+
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.compare>div{border:1px solid var(--rule);border-radius:8px;padding:16px;background:var(--panel)}
+.compare h4{margin-top:0;font-size:13px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
+.compare ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.7}
+.compare li{margin:6px 0}
+
+ul,ol{margin:0 0 13px;padding-inline-start:22px}
+li{margin:5px 0}
+
+code{
+  background:var(--code-bg);padding:2px 6px;border-radius:3px;
+  font-family:var(--mono);font-size:13.5px;color:var(--ink);
+}
+
+a{color:var(--indigo);text-decoration:underline;text-decoration-skip-ink:auto}
+a:hover{color:var(--plum)}
+
+.grid{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:9px;overflow:hidden;margin:16px 0}
+.row{display:grid;grid-template-columns:100px 1fr;background:var(--panel)}
+.row>.k{font:600 11px/1.5 var(--mono);letter-spacing:.05em;color:var(--ink-faint);padding:13px 0 13px 15px;background:color-mix(in srgb,var(--panel) 92%,var(--ink) 3%);text-transform:uppercase}
+.row>.v{padding:13px 0 13px 15px;color:var(--ink-soft);font-size:14px}
+
+.divider{height:1px;background:var(--rule);margin:32px 0}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<!-- ==================== 封面 ==================== -->
+<div class="cover">
+  <div class="kicker">WEEK 4 学习报告</div>
+  <h1>优化器演进与 AdamW 手撕实战</h1>
+  <p class="sub">从 SGD 的病态曲率诊断出发，推导 Momentum、Adam、AdamW 的完整演进链；深度理解 Optimizer State 的精度需求与显存代价，为大模型分布式训练奠基。</p>
+  <div class="meta">
+    <span>📅 2026-11-09 ~ 2026-11-11</span>
+    <span>👤 学习者：内部学员</span>
+    <span>🎯 目标：M1 Checkpoint 验收</span>
+  </div>
+</div>
+
+<div class="thesis">
+  <p><b>核心洞察：</b> 现代深度学习的优化器不是"捏造出来的花样"，而是对一个深层数学问题的逐步解决方案——从 Part 1 的"为什么标量学习率在病态曲率下两头不讨好"出发，每一个后续方法（动量、自适应学习率、权重衰减解耦）都是在针对性地打破这道矛盾。这个推导链是完整自洽的，没有任何魔法。</p>
+</div>
+
+<!-- ==================== 目录 ==================== -->
+<div class="toc">
+  <h4>内容导航</h4>
+  <ol>
+    <li><a href="#p1"><span class="n">1</span> SGD 的病态曲率诊断</a></li>
+    <li><a href="#p2"><span class="n">2</span> 动量法与 NAG 的加速机制</a></li>
+    <li><a href="#p3"><span class="n">3</span> 从 AdaGrad 到 Adam 的自适应演进</a></li>
+    <li><a href="#p4"><span class="n">4</span> AdamW：权重衰减的正确打开方式</a></li>
+    <li><a href="#p5"><span class="n">5</span> Optimizer State 的存储与精度账本</a></li>
+  </ol>
+</div>
+
+<!-- ==================== PART 1 ==================== -->
+<section id="p1">
+<div class="sec-head"><div class="sec-num">1</div><h2>SGD 的病态曲率诊断</h2></div>
+<p class="sec-lead">为什么用同一个学习率，有的参数方向疯狂振荡，有的方向却如履薄冰？</p>
+
+<h3 class="sub"><span class="tag">引入</span> 单一标量学习率的根本困境</h3>
+
+<p>想象你在一座狭长的山谷里训练一个模型。损失函数的等高线图不是均匀的圆圈，而是被极度拉扯的<em>椭圆</em>——短轴方向陡峭如峡谷两壁，长轴方向平缓如谷底。无论你选择多大的学习率 η，这个单一数值都必须同时满足两个相互矛盾的要求：</p>
+
+<ul>
+  <li><strong>不发散：</strong> η 不能太大，否则短轴（陡峭）方向会在梯度下降时"冲过头"，弹跳到对面的山壁上</li>
+  <li><strong>不龟速：</strong> η 不能太小，否则长轴（平缓）方向每一步前进量微乎其微，需要数百倍的迭代才能走到谷底</li>
+</ul>
+
+<p>这正是病态条件数（ill-conditioning）导致的物理现象。本节通过二次型模型把这个困境量化，为后续所有优化器方法的动机奠定基础。</p>
+
+<h3 class="sub"><span class="tag">数学</span> 二次型曲面的对角化解耦</h3>
+
+<p>最清晰的分析工具是一个二次型 loss 函数：</p>
+
+<div class="eq">L(θ) = (1/2) θᵀ A θ</div>
+
+<p>其中 A 是对称正定矩阵（Hessian），梯度始终是 ∇L(θ) = Aθ。这个设定看似太简化，其实是整个推导的关键——它让我们能<em>精确</em>地看清楚曲率如何影响收敛，没有噪声、没有非凸性干扰。</p>
+
+<p>因为 A 对称正定，可以对角化：A = Q Λ Qᵀ，其中 Λ = diag(λ₁, ..., λₙ)，λ₁ ≥ ... ≥ λₙ > 0 是 A 的特征值。做换元 z = Qᵀθ（旋转到特征向量坐标系），loss 变成完全解耦的形式：</p>
+
+<div class="eq">L = Σᵢ (1/2) λᵢ zᵢ²</div>
+
+<p>这一步的威力在于：<strong>一个 n 维的优化问题，在特征向量基下，退化成了 n 个互不干扰的一维问题</strong>。每个坐标 zᵢ 的更新是独立的：</p>
+
+<div class="eq">zᵢ ← zᵢ - η λᵢ zᵢ = (1 - η λᵢ) zᵢ</div>
+
+<p>这是一个纯粹的几何级数。收敛速率 = |1 - η λᵢ|。</p>
+
+<h3 class="sub"><span class="tag">洞察</span> 条件数是曲率差异的量化</h3>
+
+<p>要让所有方向都稳定（不发散），必须对每个 i 都有 |1 - η λᵢ| < 1，最严苛的约束来自最大特征值 λ_max：</p>
+
+<div class="eq">η < 2 / λ_max</div>
+
+<p>取临界可用的 η ≈ 1/λ_max，再看曲率最小的方向 λ_min，它的收敛速率是：</p>
+
+<div class="eq">|1 - η λ_min| = 1 - 1/κ,   其中 κ = λ_max / λ_min</div>
+
+<p>这个比值 κ 就是<strong>条件数</strong>。当 κ >> 1（病态），这个速率趋近于 1 ——也就是说最平坦方向<em>几乎不前进</em>。要让它收敛到 ε 精度，需要的迭代步数量级是 <span class="highlight">O(κ)</span>。</p>
+
+<div class="critical">
+条件数有多大，收敛就有多慢 ——这是 SGD 在病态问题上的根本天花板，无法通过调整单一学习率来克服。
+</div>
+
+<h3 class="sub"><span class="tag">直觉</span> 等高线的椭圆隐喻</h3>
+
+<p>二次型的等高线是椭圆。主轴长度比 = √κ。椭圆越"瘦长"，病态越严重。</p>
+
+<ul>
+  <li><strong>短轴方向（λ_max）：</strong> 等高线密集，几何意义是"挪动一小步，loss 剧变"。η 稍微大一点就会在两壁之间振荡发散。</li>
+  <li><strong>长轴方向（λ_min）：</strong> 等高线拉得很开，几何意义是"挪动很大一步，loss 才变化一点"。有效步长被前面的稳定性约束锁死，导致这个方向被"拖后腿"。</li>
+</ul>
+
+<div class="critical">
+同一个标量 η，面对这样的曲率悬殊，注定是"两头不讨好"——这个根本矛盾无法消除，只能改变优化算法的结构来打破它。
+</div>
+
+<div class="note">
+  <strong>📌 关键澄清：</strong> 为什么只推导二次型？首先，二次型不是"玩具模型"，而是<strong>任意光滑 loss 在当前点的局部泰勒展开</strong>。真实 loss 的局部行为由该点的真实 Hessian H(θ_t) 决定，而这个 H 的特征值谱（条件数）正是我们推导的全部内容。所以虽然全局 loss 非二次，但局部、逐步的优化行为，可以用这套框架诊断。这也是为什么深度学习实证发现（如 Ghorbani et al. 2019）证实了网络 loss landscape 的 Hessian 确实呈现"少数大特征值 + 大量小特征值"的病态谱结构。
+</div>
+
+<h3 class="sub"><span class="tag">讨论</span> 如果把学习率调小会怎样</h3>
+
+<p>用户之前的疑问：如果把 η 调小到远小于 1/λ_max，短轴振荡会消失，但代价是什么？</p>
+
+<p>假设改为 η = c/λ_max（c < 1），λ_min 方向的收敛速率变成：</p>
+
+<div class="eq">1 - c/κ</div>
+
+<p>达到 ε 精度需要的步数 ~ O(κ/c)——<strong>比原来的 O(κ) 还要差 1/c 倍</strong>。这不是"打平"，而是<em>放大了</em>病态曲率的代价。单纯调小 η 这一个旋钮，在病态问题上是个"死局"——振荡和龟速是同一个问题的两个面，缩小 η 只是把左手的问题挪给了右手。这也是为什么后续的方法不是去"调 η"，而是要从根本上改造优化算法的结构。</p>
+
+</section>
+
+<!-- ==================== PART 2 ==================== -->
+<section id="p2">
+<div class="sec-head"><div class="sec-num">2</div><h2>动量法与 NAG 的加速机制</h2></div>
+<p class="sec-lead">如何用时间维度的平滑，打破空间维度上的曲率矛盾？</p>
+
+<h3 class="sub"><span class="tag">引入</span> 从梯度序列的符号模式出发</h3>
+
+<p>Part 1 的困境：同一个 η 无法同时伺候两个曲率。Part 2 的洞察：<strong>不改 η 本身，而是改"怎么用梯度"</strong>。</p>
+
+<p>关键观察是：不同参数方向上，梯度序列的符号模式完全不同：</p>
+
+<ul>
+  <li><strong>高曲率振荡方向：</strong> 梯度在正负之间交替反转（"冲过谷底弹回对面"），每一步的符号相反</li>
+  <li><strong>低曲率一致方向：</strong> 梯度方向始终不变（"沿谷底慢慢爬行"），所有梯度同号</li>
+</ul>
+
+<p>如果我们维护一个历史梯度的<em>加权和</em>，让同号的梯度积累、异号的梯度相消，会发生什么？</p>
+
+<h3 class="sub"><span class="tag">数学</span> Heavy-Ball 动量与 EMA</h3>
+
+<p>Polyak heavy-ball 动量的更新规则：</p>
+
+<div class="eq">v_t = β v_{t-1} + ∇L(θ_t)
+θ_{t+1} = θ_t - η v_t</div>
+
+<p>其中 β ∈ [0,1)（通常 0.9），v_t 是梯度的<em>指数移动平均（EMA）</em>。展开成历史梯度的加权和：</p>
+
+<div class="eq">v_t = (1-β) Σᵢ₌₁ᵗ βᵗ⁻ⁱ gᵢ + βᵗ v₀</div>
+
+<p>（实际实现通常初始化 v₀ = 0，但数学上为了清晰这里保留）</p>
+
+<p>回到对角化坐标系，每个方向 i 独立满足：</p>
+
+<div class="eq">v_i,t = β v_i,t-1 + λᵢ zᵢ,t
+zᵢ,t+1 = zᵢ,t - η v_i,t</div>
+
+<h3 class="sub"><span class="tag">洞察</span> 同一套机制，为什么振荡被抑制、速度被放大</h3>
+
+<p>考虑高曲率振荡方向。没有动量时，zᵢ 每一步符号反转（正 → 负 → 正 → ...）。<strong>加了动量后，v_i,t 是过去若干步梯度的加权平均，而这些梯度本身符号交替 ——正负相消</strong>。结果是 v_i,t 的幅值远小于单步梯度幅值，起到了"阻尼"作用，振荡被衰减。</p>
+
+<p>反观低曲率一致方向。梯度方向从不变号，所有梯度都是同号。EMA 把它们累加，稳态时：</p>
+
+<div class="eq">v_i ≈ ∇L / (1-β)</div>
+
+<p>相对于无动量的情况，有效步长被放大了 1/(1-β) 倍（β=0.9 时放大 10 倍）。这个方向的推进速度被显著加速。</p>
+
+<div class="key-insight">
+同一套 EMA 机制，因为两类方向上梯度序列的符号模式不同，自动产生了"抑制振荡、加速缓速"的双重效果——这是 Momentum 巧妙之处的核心。
+</div>
+
+<h3 class="sub"><span class="tag">数学</span> 定量收敛速率：从 O(κ) 到 O(√κ)</h3>
+
+<p>消去 v_i，得到 zᵢ 的二阶线性递归：</p>
+
+<div class="eq">zᵢ,t+1 = (1 + β - ηλᵢ) zᵢ,t - β zᵢ,t-1</div>
+
+<p>特征方程的两个根决定收敛速率。对于二次型，标准 heavy-ball 理论给出最优参数选择时的渐近速率：</p>
+
+<div class="eq">r ≈ (√κ - 1) / (√κ + 1)</div>
+
+<div class="critical">
+迭代步数从 O(κ) 降到 O(√κ) ——病态程度从线性影响下降到平方根影响，这是 Momentum 相对 SGD 最核心的定量提升。
+</div>
+
+<div class="note">
+  <strong>🔍 注意限制条件：</strong> 这个 O(√κ) 的收敛速率是在<strong>二次型或局部强凸</strong>的情况下成立的严格定理。在一般非二次、非强凸的深度学习 loss 上，没有全局收敛速率保证——甚至可以构造出 heavy-ball 震荡不收敛的反例。这给了我们向 NAG 迈进的动机。
+</div>
+
+<h3 class="sub"><span class="tag">数学</span> NAG：前瞻梯度的力学</h3>
+
+<p>Nesterov Accelerated Gradient（NAG）只在一个地方改了 heavy-ball：</p>
+
+<div class="eq">v_t = β v_{t-1} + ∇L(θ_t - η β v_{t-1})
+θ_{t+1} = θ_t - η v_t</div>
+
+<p>梯度不在当前点 θ_t 计算，而在"动量会把我们推到的地方"前瞻计算。</p>
+
+<p><strong>物理直觉：</strong> 想象一个重球沿着梯度下降滚动。heavy-ball 像是个盲球——滚到谷底对面山壁时，它用的还是山壁处的陡峭梯度去"刹车"，但其实梯度方向已经开始反向了（逼近反方向的山壁），刹车信号来得晚，容易冲过头。NAG 是"有远见的球"——在当前动量作用下会滚到的地方<em>提前</em>感知梯度，如果那里的坡度已经开始反向，会提前产生一个修正分量加到 v_t，及时压低动量幅度，从而允许使用更大的有效动量而不过度超调。</p>
+
+<h3 class="sub"><span class="tag">理论</span> NAG 的最优性保证</h3>
+
+<p>Heavy-ball 的 O(√κ) 只对二次型有严格保证。NAG 则不同——Nesterov (1983) 证明了 <strong>NAG 在所有光滑强凸函数类上都能达到 O(√κ)</strong>，而且这个速率是一阶方法（只用梯度信息）的<em>理论下界</em>（Nesterov 信息下界定理）——无论多聪明的算法，用一阶梯度也做不得更快。NAG 的前瞻机制，本质上是在捕捉这个理论下界。</p>
+
+<h3 class="sub"><span class="tag">讨论</span> Momentum、NAG 在参数维度上有差异化效果吗</h3>
+
+<p>用户之前的疑问：动量和 NAG 是不是也能像 AdaGrad 一样，对不同参数设置不同学习率？</p>
+
+<p>答案是<strong>不能</strong>。这是两类优化器在根本上的差异：</p>
+
+<div class="compare">
+  <div>
+    <h4>Momentum / NAG</h4>
+    <ul>
+      <li>作用维度：<strong>时间</strong></li>
+      <li>操作：用历史梯度的 EMA 平滑当前更新</li>
+      <li>学习率：统一的标量 η，所有参数共用</li>
+      <li>效果：改变更新的方向和速度，但参数间无差异化</li>
+      <li>解决的问题：高曲率振荡、低曲率龟速</li>
+    </ul>
+  </div>
+  <div>
+    <h4>AdaGrad / Adam / AdamW</h4>
+    <ul>
+      <li>作用维度：<strong>参数空间</strong></li>
+      <li>操作：梯度平方历史打在分母里，逐坐标缩放</li>
+      <li>学习率：有效 η 对每个参数不同，取决于梯度历史</li>
+      <li>效果：高曲率参数得到小步长，低曲率参数得到大步长</li>
+      <li>解决的问题：同一时刻不同参数曲率差异</li>
+    </ul>
+  </div>
+</div>
+
+<p>Part 1 的"一个标量 η 两头不讨好"实际上诊断了<em>两个独立的问题</em>：</p>
+
+<ul>
+  <li><strong>问题 A（方向性）：</strong> 高曲率方向在梯度指导下来回振荡，不是沿最快下降路径走。<strong>动量解决这个。</strong></li>
+  <li><strong>问题 B（步长缩放）：</strong> 不同坐标的曲率差异，同一个 η 无法对每个坐标都最优。<strong>自适应学习率解决这个。</strong></li>
+</ul>
+
+<p>它们是正交的两个问题，两条不同的解决路线，后面会在 Adam 里被同时使用。</p>
+
+</section>
+
+<!-- ==================== PART 3 ==================== -->
+<section id="p3">
+<div class="sec-head"><div class="sec-num">3</div><h2>从 AdaGrad 到 Adam 的自适应演进</h2></div>
+<p class="sec-lead">如何用梯度的量级，间接估计参数的曲率？</p>
+
+<h3 class="sub"><span class="tag">引入</span> 梯度大小与曲率的关联</h3>
+
+<p>回到 Part 1 的二次型：L = (1/2)λz²，梯度是 ∇L = λz。同样的位移 z 下，λ 越大（曲率越大），梯度就越大。反过来读：<strong>如果一个参数的梯度长期以来都很大，通常意味着这个方向的曲率大</strong>。</p>
+
+<p>这给了 AdaGrad 设计者一个想法：既然真实的 Hessian 对十亿参数模型完全算不起（O(n²) 空间和计算），为什么不用"这个坐标历史上梯度的大小"作为"曲率大小"的廉价代理？</p>
+
+<p>这是用<strong>一阶信息去近似二阶信息</strong>的工程妥协——不完美，但对实践来说是巨大的突破。</p>
+
+<h3 class="sub"><span class="tag">数学</span> AdaGrad：全历史累加的自适应</h3>
+
+<p>AdaGrad 的更新规则：</p>
+
+<div class="eq">Gₜ = Gₜ₋₁ + gₜ²    （逐坐标累加，不衰减）
+θ ← θ - η · gₜ / (√Gₜ + ε)</div>
+
+<p>关键是梯度平方被放在了<strong>分母</strong>里。这意味着：</p>
+
+<ul>
+  <li>某个坐标历史梯度平方很大（高曲率）→ Gₜ 大 → 有效学习率 η/√Gₜ 变<strong>小</strong></li>
+  <li>某个坐标历史梯度平方很小（低曲率）→ Gₜ 小 → 有效学习率 η/√Gₜ 变<strong>大</strong></li>
+</ul>
+
+<p>和 Momentum 的"梯度大→步长大"完全相反。这种<em>反比关系</em>正是对角 Hessian 预条件子的数学体现：用 1/√Gᵢ,ₜ 去近似 1/λᵢ，每个参数维度自己根据"自己的曲率历史"自动调整步长。</p>
+
+<h3 class="sub"><span class="tag">问题</span> AdaGrad 为什么会"枯竭"</h3>
+
+<p>AdaGrad 的全量累加 Gₜ = Σᵢ₌₁ᵗ gᵢ² 是<strong>只增不减</strong>的。量级 ~ O(t)，所以有效学习率 ~ O(1/√t) → 0。</p>
+
+<p><strong>致命问题：这个衰减是永久的、不可逆的。</strong> 假设某个参数早期（初始化或数据分布）产生过几次异常大的梯度，Gₜ 把这笔"债"记一辈子。后来这个参数方向变得平坦，原本应该大幅推进，但历史上那几次大梯度依然卡在分母里，学习率再也回不来——训练中后期被"锁死"。</p>
+
+<p>这对深度学习这种<strong>loss landscape 随参数移动不断变化</strong>的非平稳优化问题是灾难性的。（AdaGrad 最初是为凸优化设计的，在那个场景下单调衰减反而是理论上的优点；在非平稳场景下用错了。）</p>
+
+<h3 class="sub"><span class="tag">改进</span> RMSProp：用遗忘窗口替换全历史</h3>
+
+<p>一个简单但关键的改动：把全量累加换成 EMA：</p>
+
+<div class="eq">vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²
+θ ← θ - η · gₜ / (√vₜ + ε)</div>
+
+<p>这里 v_t 是梯度平方的<strong>滑动窗口平均</strong>，有效记忆长度 ~ 1/(1-β₂) 步。比如 β₂=0.999，这个窗口大约 1000 步。更关键的是：<strong>陈年梯度以指数 β₂^k 衰减，逐渐被"遗忘"</strong>。</p>
+
+<p>好处是：</p>
+
+<ul>
+  <li><strong>v_t 有稳态上界。</strong> 如果梯度平方期望值在某段时间稳定在 σ²，v_t 会收敛到 σ²（EMA 的极限），而不是像 AdaGrad 那样无限增长。有效学习率保持稳定。</li>
+  <li><strong>v_t 能跟随景观变化。</strong> 如果训练进入新阶段、梯度幅度降低，只需大约 1/(1-β₂) 步，新的小梯度就会重新主导 v_t，让 v_t 逐渐回升。学习率自动复活，而不是被早期的梯度能量永久冻结。</li>
+</ul>
+
+<p>一句话：<strong>AdaGrad 的分母是"终身档案"，只会越堆越高；RMSProp 的分母是"滑动窗口"，会遗忘和适应</strong>——这个对比深刻影响了深度学习优化的实践。</p>
+
+<h3 class="sub"><span class="tag">展开</span> Adam：合并一阶和二阶矩</h3>
+
+<p>Adam 的想法很直接：为什么不同时使用 Momentum（Part 2）的一阶矩和 RMSProp 的二阶矩？</p>
+
+<div class="eq">mₜ = β₁ mₜ₋₁ + (1-β₁) gₜ      （一阶矩，时间平滑）
+vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²     （二阶矩，逐坐标自适应）</div>
+
+<p>初始化 m₀ = v₀ = 0。然后更新时用修正后的值（下一小节讲）：</p>
+
+<div class="eq">θ ← θ - η · m̂ₜ / (√v̂ₜ + ε)</div>
+
+<div class="critical">
+一阶矩在分子上，提供"平滑的方向"；二阶矩在分母上，提供"逐参数的步长缩放"。两套机制叠加，同时覆盖了 Part 1 诊断的两个独立问题。
+</div>
+
+<ul>
+  <li>方向性（Part 2 的问题）← 由一阶矩 mₜ 解决</li>
+  <li>步长缩放（参数间差异）← 由二阶矩 1/√vₜ 解决</li>
+</ul>
+
+<h3 class="sub"><span class="tag">关键推导</span> 偏差修正为什么必要</h3>
+
+<p>初始化 m₀ = v₀ = 0 带来了一个<strong>系统性偏差</strong>。展开一阶矩的递推：</p>
+
+<div class="eq">mₜ = (1-β₁) Σᵢ₌₁ᵗ β₁^(t-i) gᵢ</div>
+
+<p>假设梯度近似平稳（E[gᵢ] ≈ g），对两边取期望：</p>
+
+<div class="eq">E[mₜ] = (1-β₁) g · Σᵢ₌₁ᵗ β₁^(t-i) = (1-β₁ᵗ) g</div>
+
+<p><strong>真实梯度被打了一个 (1-β₁ᵗ) 的折扣因子。</strong> 具体有多严重？</p>
+
+<ul>
+  <li>t=1，β₁=0.9：E[m₁] = 0.1g ——真实梯度只有 10%!</li>
+  <li>t=5，β₁=0.9：E[m₅] ≈ 0.41g</li>
+  <li>t=50，β₁=0.9：E[m₅₀] ≈ 0.995g —— 几乎无偏</li>
+</ul>
+
+<p>二阶矩有同构的偏差：E[vₜ] = (1-β₂ᵗ) · E[g²]。特别注意，<strong>通常 β₂ 取 0.999，衰减比 β₁ 慢得多</strong>，所以二阶矩的偏差持续时间更长。</p>
+
+<p><strong>为什么这很危险？</strong> Adam 的更新是 m̂ₜ / √v̂ₜ。如果不修正，upcasted 的比值会被两个<em>不同速率</em>的折扣因子扭曲。具体地，t=1 时：</p>
+
+<div class="eq">mₜ / √vₜ ≈ 0.1g / √(0.001·E[g²]) ≈ 3.16 倍于真实值</div>
+
+<p>前几步的有效更新幅度被放大到 3 倍以上，训练刚开始就容易剧烈震荡或数值爆炸，尤其是梯度本身带噪声或量级偏大时。</p>
+
+<p><strong>解决方案：直接除掉这个已知的折扣因子。</strong></p>
+
+<div class="eq">m̂ₜ = mₜ / (1-β₁ᵗ)
+v̂ₜ = vₜ / (1-β₂ᵗ)</div>
+
+<p>修正后 E[m̂ₜ] = g、E[v̂ₜ] = E[g²]，变成无偏估计。随着 t 增大，β₁ᵗ、β₂ᵗ → 0，修正因子自动 → 1 并"退场"——这就是它被称为"初始阶段的偏差修正"而非永久缩放的原因。</p>
+
+<div class="insight">
+  <strong>💡 实践洞察：</strong> 这也解释了为什么用 Adam 但<em>不加</em>偏差修正时，训练的前几步会出现"数值不稳定、loss 剧烈震荡"的现象——这不是 Adam 算法的问题，而是偏差修正被漏掉了。现代框架（PyTorch、TensorFlow）默认都加上了偏差修正，但理解它的必要性对调试超参还是很重要的。
+</div>
+
+</section>
+
+<!-- ==================== PART 4 ==================== -->
+<section id="p4">
+<div class="sec-head"><div class="sec-num">4</div><h2>AdamW：权重衰减的正确打开方式</h2></div>
+<p class="sec-lead">为什么直接用 L2 正则在 Adam 里会"病态缩放"？</p>
+
+<h3 class="sub"><span class="tag">背景</span> L2 正则与权重衰减在 SGD 中的等价性</h3>
+
+<p>防止过拟合的标准做法是在 loss 上加 L2 正则项：</p>
+
+<div class="eq">L_total(θ) = L_task(θ) + (λ/2)‖θ‖²</div>
+
+<p>对这个 L_total 求梯度：</p>
+
+<div class="eq">∇L_total = ∇L_task + λθ</div>
+
+<p>SGD 的参数更新变成：</p>
+
+<div class="eq">θ ← θ - η(∇L_task + λθ) = (1 - ηλ)θ - η∇L_task</div>
+
+<p>看到了吗？第一项 (1-ηλ)θ 就是"把参数按比例缩小"，这正是<strong>权重衰减（weight decay）</strong>的定义。</p>
+
+<p><strong>在 SGD 中，加 L2 正则项 ≡ 直接做权重衰减。</strong> 两种写法在数学上完全等价，所以实践中可以选哪种都行。</p>
+
+<h3 class="sub"><span class="tag">问题</span> 为什么这个等价性在 Adam 中被打破了</h3>
+
+<p>如果我们在 Adam 中也加 L2 梯度项，会怎样？</p>
+
+<div class="eq">gₜ = ∇L_task(θₜ) + λθₜ     （同时包含任务梯度和 L2 梯度）
+mₜ = β₁mₜ₋₁ + (1-β₁)gₜ
+vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
+θₜ₊₁ = θₜ - η · m̂ₜ/√v̂ₜ</div>
+
+<p><strong>关键问题：L2 梯度 λθ 进了 gₜ，意味着它同时进了一阶矩 mₜ 和二阶矩 vₜ 的累积——它被 Adam 的自适应缩放机制处理了。</strong></p>
+
+<p>考虑某个参数 θᵢ，它的任务梯度历史幅值很大。这意味着：</p>
+
+<ul>
+  <li>vᵢ,ₜ 很大（二阶矩很大）</li>
+  <li>有效学习率 η_eff,i = η/√vᵢ,ₜ 很小（曲率大，应该保守）</li>
+</ul>
+
+<p>在这个参数上，L2 正则想施加的权重衰减力度是 λθᵢ（固定的力度）。但因为它被混进了 gₜ，Adam 的分母会给它做反比缩放：</p>
+
+<div class="eq">实际有效的权重衰减 ≈ (η/√vᵢ,ₜ) · λθᵢ</div>
+
+<p>对于这个高曲率参数，分母很大，实际衰减反而被<strong>压缩得很小</strong>。这是个灾难：梯度本身就在频繁大幅更新这个参数，更应该被约束，结果 L2 正则在这里形同虚设。
+
+<div class="critical">
+病态缩放的本质：L2 梯度项被 Adam 的二阶矩无意间按梯度历史倒过来重新分配了力度——高曲率参数（应该被狠狠约束）衰减反而最弱，低曲率参数衰减反而最强，完全反了。
+</div></p>
+
+<p><strong>反过来，对于梯度小的参数，vᵢ,ₜ 小，有效学习率大，实际权重衰减反而被放大</strong>——完全反了。这就是大纲里说的<span class="highlight">病态缩放</span>：同一个 λ，被 Adam 的二阶矩"无意间按梯度历史倒过来"重新分配了力度。</p>
+
+<div class="note">
+  <strong>📌 数学精确表述：</strong> SGD 下等价成立的条件是所有参数维度的学习率系数都是统一的常数 η。Adam 中每个参数的有效系数是 η/√v̂ᵢ,ₜ，各不相同。L2 梯度被混进 gₜ 后，经历了这个"除以 √v̂ᵢ,ₜ"的逐参数缩放，所以等价性被破坏。这个问题在 2017 年 Loshchilov & Hutter 的论文里被精确分析。
+</div>
+
+<h3 class="sub"><span class="tag">解法</span> AdamW：把权重衰减从梯度里解耦出来</h3>
+
+<p>Loshchilov & Hutter 的洞见很直接：既然问题的根源是权重衰减项被卷进了自适应缩放，那就把它从梯度里抽出来，绕过 Adam 的二阶矩处理，直接在最终参数更新上单独施加。</p>
+
+<div class="eq">gₜ = ∇L_task(θₜ)            （只有任务梯度，没有 L2 项）
+mₜ = β₁mₜ₋₁ + (1-β₁)gₜ
+vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
+θₜ₊₁ = θₜ - η · m̂ₜ/√v̂ₜ - η·λ·θₜ    （独立的权重衰减项）</div>
+
+<p>最后一行多了一个 <code>-ηλθₜ</code>——权重衰减直接作用在参数上，系数对所有参数统一都是 ηλ，完全绕开了 1/√v̂ₜ 的缩放。</p>
+
+<p>这样每个参数受到的权重衰减力度又回到了：</p>
+
+<div class="eq">衰减 = ηλθᵢ    （对所有 i 统一）</div>
+
+<p><strong>L2 正则的原始意图——"给每个参数施加同等比例的惩罚，防止参数量级过大"——被忠实地还原了。</strong></p>
+
+<h3 class="sub"><span class="tag">实践</span> 为什么 AdamW 标志了一个转折点</h3>
+
+<p>AdamW 的论文（Loshchilov & Hutter 2017，后来发表在 ICLR 2019）看似是个小修正，实际影响深远：</p>
+
+<ul>
+  <li><strong>标准化了大模型训练的做法。</strong> 发表后，GPT、BERT、LLaMA 等几乎所有主流预训练都采用 AdamW。这不仅是因为正则化效果更好，还有一个副产品：</li>
+  <li><strong>解耦了超参调试。</strong> Adam+L2 下，改变 η 会同时影响梯度更新和权重衰减力度，两个旋钮相互干扰。AdamW 下，η 单独控制梯度部分，λ 单独控制衰减，调参更可靠。</li>
+  <li><strong>奠定了大规模训练的稳定性基础。</strong> 当模型尺度从 10M → 100M → 1B → 100B 时，超参的鲁棒性和泛化性至关重要。AdamW 这个"看似微小"的改动，在这个尺度梯度下带来了显著收益。</li>
+</ul>
+
+<p>这也是为什么大纲把它标为"考点 4：核心推导"——不只是技术细节，而是深度学习优化实践向现代范式的一个关键转折。</p>
+
+</section>
+
+<!-- ==================== PART 5 ==================== -->
+<section id="p5">
+<div class="sec-head"><div class="sec-num">5</div><h2>Optimizer State 的存储与精度账本</h2></div>
+<p class="sec-lead">优化器状态吃掉了多少显存？为什么一定要用 FP32？</p>
+
+<h3 class="sub"><span class="tag">目录</span> AdamW 维护的三类状态</h3>
+
+<p>AdamW 在显存中为<strong>每一个参数</strong>维护的状态：</p>
+
+<div class="grid">
+  <div class="row"><div class="k">一阶矩 m</div><div class="v">梯度的 EMA，和参数同形状，用于时间维度的平滑</div></div>
+  <div class="row"><div class="k">二阶矩 v</div><div class="v">梯度平方的 EMA，和参数同形状，用于逐参数的自适应缩放</div></div>
+  <div class="row"><div class="k">步数 t</div><div class="v">一个标量（或几个），用于计算偏差修正因子 (1-β₁ᵗ)、(1-β₂ᵗ)，显存占用可忽略</div></div>
+</div>
+
+<p>还有混合精度训练的第四类状态（下面重点讨论）：FP32 主权重。</p>
+
+<h3 class="sub"><span class="tag">物理</span> 这些状态各自有什么用</h3>
+
+<p>这其实是把 Part 2-4 的结论汇总：</p>
+
+<ul>
+  <li><strong>一阶矩 mₜ：</strong> 提供惯性。在高曲率振荡方向，同号梯度累积、异号梯度相消；在低曲率一致方向，一致梯度持续叠加 → 加速效果（Part 2）。</li>
+  <li><strong>二阶矩 vₜ：</strong> 充当<span class="highlight">对角 Hessian 预条件子</span>。用梯度历史幅值去近似各参数的曲率，实现逐参数的自适应步长缩放 → 高曲率方向小步长，低曲率方向大步长（Part 3）。</li>
+</ul>
+
+<h3 class="sub"><span class="tag">引入</span> 混合精度训练的背景</h3>
+
+<p>现代 GPU（如 NVIDIA 的 Tensor Core）对 BF16/FP16 的矩阵乘法有专门硬件加速，吞吐量是 FP32 的好几倍。Transformer 训练中最耗时的操作就是这些矩阵乘法（QKV 投影、FFN）。为了利用这个加速，混合精度训练的标准做法是：</p>
+
+<ul>
+  <li>前向、反向计算用 BF16/FP16 存储和计算 → 享受硬件加速吞吐，节省显存</li>
+  <li>但权重更新需要精度 → 用 FP32 存主权重 + 优化器状态</li>
+</ul>
+
+<p>问题是：<strong>为什么不能前向反向也用 FP32，或者索性只存 BF16 的权重？</strong></p>
+
+<h3 class="sub"><span class="tag">核心</span> FP32 的精度必要性：浮点数下溢的机制</h3>
+
+<p>浮点数的表示：符号位 + 指数位 + 尾数位。尾数位数决定了相对精度，而非绝对精度。最小可分辨间隔（ULP）与数值量级成正比：</p>
+
+<div class="eq">ULP(x) ≈ |x| · 2^(-尾数位数)</div>
+
+<p>不同精度的相对精度：</p>
+
+<ul>
+  <li><strong>BF16：</strong> 8 位尾数 → 相对精度 ~ 0.39% (2⁻⁸)</li>
+  <li><strong>FP16：</strong> 10 位尾数 → 相对精度 ~ 0.1% (2⁻¹⁰)</li>
+  <li><strong>FP32：</strong> 23 位尾数 → 相对精度 ~ 1.2×10⁻⁷ (2⁻²³)</li>
+</ul>
+
+<p>现在看 AdamW 真实的更新量级。训练中期，学习率 η ~ 1e-4 ~ 1e-5，加上 Adam 的自适应缩放，单步更新 `η·m̂/√v̂` 往往在 <span class="highlight">1e-5 ~ 1e-6</span> 量级。而参数本身的量级通常在 1e-1 ~ 1 左右。</p>
+
+<p><strong>致命问题：用 BF16 存权重，把一个 1e-5 量级的微小更新加上去。</strong></p>
+
+<p>假设权重 θ ≈ 0.5，BF16 在 1 附近的 ULP 约为 1 × 2⁻⁸ ≈ 0.0039。更新量 1e-5 远小于这个 ULP！浮点加法的结果会被舍入回原值 0.5，更新凭空消失。</p>
+
+<p><strong>这不是"算得不准"，而是"这一步在数值上完全没有发生"。</strong> 参数的 FP32 精度表示中，这个微小更新也能被可靠地累积（ULP 在 1 附近约 1.2×10⁻⁷，小于 1e-6），所以 FP32 主权重才是必需的。</p>
+
+<div class="insight">
+  <strong>🔬 精度账本的逻辑分离：</strong> 一个常见的误解是"为什么不全用 FP32"。答案在于两个维度上精度需求的根本差异：
+  <ul>
+    <li><strong>一次性产生、用完即焚（前向反向梯度计算）：</strong> BF16 的量化噪声在 0.39% 量级，这相对于训练过程中本来就存在的、来自 mini-batch 采样的梯度噪声，往往不是主导因素。而且这些值每一步重新算，不涉及"长期累积"问题。</li>
+    <li><strong>长期累积（权重更新）：</strong> 成千上万步的微小增量必须被可靠地叠加。任何一步的舍入损失，累积下来会变成显著的精度灾难。这里必须用 FP32。</li>
+  </ul>
+  所以混合精度的设计哲学是"在真正需要精度的狭窄环节用 FP32，在其余计算密集的环节用低精度换取速度和显存"。
+</div>
+
+<h3 class="sub"><span class="tag">关键认知</span> 两份权重拷贝的作用分工</h3>
+
+<p>用户之前的疑问：模型权重和 FP32 主权重有什么区别？都是模型参数为什么要存两份？</p>
+
+<p><strong>答案：这两份是同一组参数的两个物理拷贝，分工不同。</strong></p>
+
+<p>训练的每一步循环是：</p>
+
+<ol>
+  <li><strong>主权重（FP32）：</strong> 这是"单一事实来源"，存储最精确的参数值 θ_fp32</li>
+  <li><strong>降精度副本（BF16）：</strong> 从当前 θ_fp32 round-down 生成，作为前向反向计算用的"计算副本"</li>
+  <li><strong>前向计算：</strong> 用 θ_bf16 做矩阵乘法（享受硬件加速）</li>
+  <li><strong>反向传播：</strong> 计算出梯度（BF16 精度）</li>
+  <li><strong>优化器更新：</strong> 梯度 upcast 到 FP32，用 AdamW 更新 m、v，最后加在 θ_fp32 上（m、v 也是 FP32）</li>
+  <li><strong>下一步：</strong> 从更新后的 θ_fp32 重新 round-down 生成新的 θ_bf16</li>
+</ol>
+
+<p><strong>为什么不省掉这 2 字节权重？</strong></p>
+
+<ul>
+  <li>BF16 权重是"本步前向反向用的快照"，要一直保在显存里直到这一步完成</li>
+  <li>FP32 主权重是"累积更新后的最新值"，也要保在显存里给下一步更新用</li>
+  <li>两者同时存在、互不替代，所以在显存账单上必须分开算</li>
+</ul>
+
+<p>真正节省不了这 2 字节的根本原因是<strong>计算硬件设计决定的</strong>——GPU 的 Tensor Core 对 BF16 的加速远优于 FP32，从这个加速获得的收益（几倍的训练速度）远大于多出来的 2 字节权重显存代价。所以这是一笔非常划算的交换。</p>
+
+<h3 class="sub"><span class="tag">账本</span> 逐项显存核算</h3>
+
+<p>每个参数的显存占用：</p>
+
+<div class="grid">
+  <div class="row"><div class="k">权重（BF16）</div><div class="v">2 字节/参数</div></div>
+  <div class="row"><div class="k">梯度（BF16）</div><div class="v">2 字节/参数</div></div>
+  <div class="row"><div class="k">FP32 主权重</div><div class="v">4 字节/参数</div></div>
+  <div class="row"><div class="k">一阶矩 m（FP32）</div><div class="v">4 字节/参数</div></div>
+  <div class="row"><div class="k">二阶矩 v（FP32）</div><div class="v">4 字节/参数</div></div>
+  <div class="row"><div class="k"><strong>Optimizer States 小计</strong></div><div class="v"><strong>12 字节/参数</strong></div></div>
+  <div class="row"><div class="k"><strong>总计</strong></div><div class="v"><strong>16 字节/参数</strong></div></div>
+</div>
+
+<p><span class="highlight">优化器状态占了 12/16 = 75%</span> 的显存。这是个震撼性的比例：<strong>参数本身（权重 + 梯度）只占 4 字节，而为了更新它们而维护的 optimizer state 占了 12 字节。</strong></p>
+
+<div class="critical">
+Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Adam 算法本身的根本成本。理解这个数字，是理解分布式训练为什么必要、ZeRO 为什么被发明的关键。
+</div>
+
+<h3 class="sub"><span class="tag">案例</span> 14B 模型的显存账单</h3>
+
+<p>具体数字（基于一张单卡，如 A100 80GB）：</p>
+
+<div class="eq">模型参数量：14×10⁹
+静态显存总量 = 14×10⁹ × 16 bytes ≈ 224 GB
+其中 Optimizer States = 14×10⁹ × 12 bytes ≈ 168 GB
+占比 = 168/224 = 75%</div>
+
+<p><strong>168 GB 的 optimizer state 已经远超单卡 80GB 显存。</strong> 这个事实直接导出了下周（Week 5）的结论：必须对 optimizer state 做<em>分布式切分</em>（ZeRO-1），而不是每张卡都复制一份完整副本。</p>
+
+<p>这也是为什么理解 Optimizer State 的显存成本不只是"学术练习"，而是深度学习分布式训练系统设计的根基。没有这个理解，无法理解为什么需要 ZeRO、为什么需要 FSDP、为什么需要特定的通信拓扑。</p>
+
+<div class="divider"></div>
+
+<h3 class="sub"><span class="tag">总结</span> Part 1-5 的完整逻辑链</h3>
+
+<div class="note">
+  <strong>📖 从诊断到方案的自洽推导链：</strong>
+  <ul>
+    <li><strong>Part 1 诊断：</strong> SGD 在病态曲率下，单一 η 两个问题（振荡 + 龟速）相互制约</li>
+    <li><strong>Part 2 解决问题 A：</strong> Momentum/NAG 通过时间维度的梯度平滑，打破振荡，实现 O(√κ) 加速</li>
+    <li><strong>Part 3 解决问题 B：</strong> AdaGrad → RMSProp → Adam，通过逐参数自适应步长缩放，打破跨参数曲率差异</li>
+    <li><strong>Part 4 改正 Adam 的缺陷：</strong> L2 正则在 Adam 中被二阶矩"无意地反向扭曲"，AdamW 解耦了这个耦合</li>
+    <li><strong>Part 5 奠定系统基础：</strong> Optimizer state 的显存代价决定了分布式训练的必要性和架构</li>
+  </ul>
+  每一步都是对前一步的深化或问题的解决，没有"魔法"，都是严谨的数学。
+</div>
+
+</section>
+
+</div><!-- end .wrap -->
+
+</body>
+</html>

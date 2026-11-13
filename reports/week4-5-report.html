@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4-5 完整汇报：优化器演进与分布式训练</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 50px 30px;
+  line-height: 1.85;
+  color: #2c3e50;
+  background: #f8f9fa;
+}
+h1 { color: #1a1a1a; border-bottom: 4px solid #3498db; padding-bottom: 15px; font-size: 2.2em; }
+h2 { color: #2c3e50; margin-top: 50px; margin-bottom: 20px; font-size: 1.7em; border-left: 4px solid #3498db; padding-left: 15px; }
+h3 { color: #34495e; margin-top: 35px; font-size: 1.3em; }
+h4 { color: #7f8c8d; }
+code, .eq {
+  background: #ecf0f1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: "Monaco", "Courier New", monospace;
+  font-size: 13px;
+}
+.eq {
+  display: block;
+  padding: 16px 18px;
+  margin: 20px 0;
+  overflow-x: auto;
+  background: #f5f7fa;
+  border-left: 4px solid #3498db;
+  font-size: 12.5px;
+  line-height: 1.7;
+  font-family: "Monaco", "Courier New", monospace;
+  color: #2c3e50;
+  border-radius: 0 4px 4px 0;
+  white-space: pre;
+  word-wrap: break-word;
+  word-break: break-all;
+}
+.eq strong {
+  color: #2980b9;
+  display: block;
+  margin-bottom: 8px;
+}
+.critical {
+  background: linear-gradient(to right, #fadbd8 0%, #fdeaea 100%);
+  border-left: 5px solid #e74c3c;
+  padding: 16px 18px;
+  margin: 24px 0;
+  border-radius: 4px;
+  font-weight: 500;
+  color: #c0392b;
+}
+.note {
+  background: linear-gradient(to right, #d6eaf8 0%, #e8f4f8 100%);
+  border-left: 5px solid #3498db;
+  padding: 16px 18px;
+  margin: 24px 0;
+  border-radius: 4px;
+  color: #1e5a8e;
+}
+.summary {
+  background: linear-gradient(to right, #d5f4e6 0%, #e8f9f0 100%);
+  border-left: 5px solid #27ae60;
+  padding: 16px 18px;
+  margin: 24px 0;
+  border-radius: 4px;
+  color: #1a5e3f;
+}
+.highlight {
+  background: #fef5e7;
+  padding: 3px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+  color: #c0392b;
+}
+a { color: #2980b9; text-decoration: none; border-bottom: 1px dotted #2980b9; }
+a:hover { text-decoration: underline; }
+ul, ol { margin: 12px 0; padding-left: 25px; }
+li { margin: 8px 0; }
+.toc {
+  background: #ecf0f1;
+  padding: 25px;
+  border-radius: 6px;
+  margin: 25px 0;
+  border-left: 5px solid #3498db;
+}
+.toc h3 { margin-top: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 20px 0; }
+.grid-item { border: 1px solid #bdc3c7; padding: 15px; border-radius: 6px; background: white; }
+.grid-item h4 { margin-top: 0; color: #2c3e50; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+  background: white;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+td, th {
+  border: 1px solid #bdc3c7;
+  padding: 12px;
+  text-align: left;
+}
+th {
+  background: #34495e;
+  color: white;
+  font-weight: 600;
+}
+tr:nth-child(even) { background: #f9f9f9; }
+.eq-label { color: #7f8c8d; font-size: 11px; margin-top: 5px; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>📚 Week 4-5 完整学习汇报</h1>
+<h2 style="border: none; padding: 0; margin-top: 20px;">优化器演进与分布式训练理论体系</h2>
+<p style="color: #7f8c8d; font-size: 15px; margin-top: 0;">
+  📅 学习周期：2026-11-09 ~ 2026-11-13 &nbsp; | &nbsp;
+  👥 目标受众：全技术线 + 非算法同事 &nbsp; | &nbsp;
+  🎯 用途：技术汇报与理论基础
+</p>
+
+<div class="note">
+<h3 style="margin-top: 0; color: #2c3e50;">💡 全文核心洞察</h3>
+<p>现代深度学习训练的瓶颈可以分解为两个<strong>完全独立但相互关联的问题</strong>：</p>
+<ul>
+<li><strong>问题 A - 优化器维度（Week 4）：</strong> 单一标量学习率 η 在病态曲率下无法同时满足"不发散"和"不龟速"的矛盾要求。通过 Momentum（时间平滑）+ Adam（参数自适应）的组合，用 O(√κ) 的收敛复杂度打破了 SGD 的 O(κ) 天花板。</li>
+<li><strong>问题 B - 显存维度（Week 5）：</strong> 14B 模型的 224GB 显存（75% 被 Optimizer State 占用）超过单卡容量。通过多进程 DDP 替代多线程 DP，再通过 Ring All-Reduce 高效通信拓扑，最终用 FSDP 的参数分片+动态 All-Gather 彻底解决显存。</li>
+</ul>
+<p><strong>两个问题的交集：</strong> 分布式训练中每一张卡都需要维护 Optimizer State，如果每卡都冗余存一份（DDP），则需要 4×224GB=896GB 的总显存。ZeRO（Week 6 内容）的创新在于把 Optimizer State 也分片，让显存需求与卡数成反比。</p>
+</div>
+
+<div class="toc">
+<h3>📋 完整目录</h3>
+<ul>
+<li><strong>Week 4 部分：</strong>
+  <ul>
+  <li>Part 1：SGD 的病态曲率诊断与条件数量化（O(κ) 收敛复杂度）</li>
+  <li>Part 2：Momentum/NAG 的时间平滑机制（降到 O(√κ)）</li>
+  <li>Part 3：从 AdaGrad 到 Adam 的参数自适应演进</li>
+  <li>Part 4：AdamW 的权重衰减解耦与病态缩放修复</li>
+  <li>Part 5：Optimizer State 的精度需求与 224GB 显存账单</li>
+  </ul>
+</li>
+<li><strong>Week 5 部分：</strong>
+  <ul>
+  <li>Part 1：DP 的 GIL 锁与星形通信拓扑困境</li>
+  <li>Part 2：DDP 的多进程架构与通信隔离</li>
+  <li>Part 3：Ring All-Reduce 的两阶段通信与 O(2P) 复杂度证明</li>
+  <li>Part 4：FSDP 的参数分片与动态 All-Gather 机制</li>
+  <li>Part 5：Accelerate 框架的统一多卡编排</li>
+  </ul>
+</li>
+</ul>
+</div>
+
+<hr style="margin: 50px 0; border: none; border-top: 2px solid #bdc3c7;">
+
+<h2>Week 4：优化器演进的完整链</h2>
+
+<h3>Part 1 - 诊断：SGD 的病态曲率</h3>
+
+<p><strong>问题的本质：</strong> 标量学习率 η 无法同时伺候两个互相制约的要求。</p>
+
+<p>以二次型 loss 为例：L(θ) = ½θᵀAθ，其中 A 是 Hessian。特征值分解后，loss 在特征向量坐标系下完全解耦：</p>
+
+<div class="eq">
+L = Σᵢ ½ λᵢ zᵢ²
+
+每个坐标的更新：zᵢ ← (1 - ηλᵢ)zᵢ
+</div>
+
+<p>稳定性要求所有方向都满足 |1 - ηλᵢ| < 1，最严苛的约束来自最大特征值 λ_max：</p>
+
+<div class="eq">
+η < 2/λ_max   →   η_opt ≈ 1/λ_max
+
+此时最小特征值方向的收敛速率：1 - 1/κ，其中 κ = λ_max/λ_min
+
+所需迭代步数：O(κ)  ← 病态决定了收敛速度
+</div>
+
+<div class="critical">
+<strong>根本困境</strong><br>
+κ 越大（曲率越病态），单一 η 下的收敛就越慢。这不能通过"调小 η"解决——那只是把短轴的发散问题转换成长轴的龟速问题，代价更大（O(κ/c)）。唯一的办法是改变算法结构。
+</div>
+
+<h3>Part 2 - 加速：Momentum 与 NAG</h3>
+
+<p><strong>关键洞察：</strong> 不改 η，而是改"怎么用梯度"——用历史梯度的指数移动平均（EMA）。</p>
+
+<div class="eq">
+v_t = β·v_{t-1} + (1-β)·∇L(θ_t)      β 通常取 0.9
+θ_{t+1} = θ_t - η·v_t
+</div>
+
+<p><strong>为什么有效？</strong> 在高曲率振荡方向，梯度序列符号交替（正-负-正-..），EMA 中正负相消，幅度被衰减。在低曲率一致方向，梯度同号，EMA 持续累积，有效步长被放大 1/(1-β) 倍（β=0.9 时放大 10 倍）。</p>
+
+<div class="note">
+<strong>同一机制的双重作用</strong><br>
+因为两类方向上梯度的符号模式不同，EMA 自动产生"阻尼振荡、加速缓速"的双重效果。这是 Momentum 巧妙之处的核心。
+</div>
+
+<p><strong>定量收益：</strong> 迭代复杂度从 O(κ) 降到 <span class="highlight">O(√κ)</span>。NAG（Nesterov Accelerated Gradient）通过前瞻梯度计算，在所有光滑强凸函数上都能达到这个理论下界。</p>
+
+<h3>Part 3 - 自适应：AdaGrad 到 Adam</h3>
+
+<p><strong>新问题：</strong> Momentum 解决了方向问题（同一时刻，不同参数的曲率差异仍然存在）。需要逐参数的步长缩放。</p>
+
+<p><strong>AdaGrad 的想法：</strong> 把梯度平方的历史累加放在分母里，高梯度方向（高曲率）得到小步长。</p>
+
+<div class="eq">
+G_t = G_{t-1} + g_t²    （全历史累加）
+θ ← θ - η·g_t / (√G_t + ε)
+</div>
+
+<p><strong>缺陷：</strong> G_t 只增不减（O(t) 增长），学习率单调衰减到 0。对深度学习这种非平稳优化问题是灾难。</p>
+
+<p><strong>RMSProp 的修补：</strong> 把累加改成 EMA，参数有了"记忆有限性"：</p>
+
+<div class="eq">
+v_t = β₂·v_{t-1} + (1-β₂)·g_t²
+θ ← θ - η·g_t / (√v_t + ε)
+</div>
+
+<p>陈年梯度以 β₂ᵏ 衰减，新梯度能快速主导 v_t，学习率可以复活。</p>
+
+<p><strong>Adam 的融合：</strong> 为什么不同时用 Momentum 的一阶矩和 RMSProp 的二阶矩？</p>
+
+<div class="eq">
+m_t = β₁·m_{t-1} + (1-β₁)·g_t       ← 一阶矩（时间维度平滑）
+v_t = β₂·v_{t-1} + (1-β₂)·g_t²      ← 二阶矩（参数维度自适应）
+θ ← θ - η · m̂_t / √v̂_t              ← 偏差修正后的值
+</div>
+
+<div class="grid">
+  <div class="grid-item">
+    <h4>一阶矩 m_t 的作用</h4>
+    <p>提供惯性，在高曲率方向抑制振荡，在低曲率方向加速推进。源自 Part 2 的 Momentum 思路。</p>
+  </div>
+  <div class="grid-item">
+    <h4>二阶矩 v_t 的作用</h4>
+    <p>充当对角 Hessian 预条件子。用梯度历史幅值代理曲率，实现逐参数步长缩放。源自 Part 3 的 AdaGrad 思路。</p>
+  </div>
+</div>
+
+<p><strong>偏差修正的必要性：</strong> 初始化 m₀=v₀=0 导致冷启动时的低估。展开递推公式：</p>
+
+<div class="eq">
+E[m_t] = (1-β₁ᵗ)·g   ← 被打了一个 (1-β₁ᵗ) 的折扣
+E[v_t] = (1-β₂ᵗ)·E[g²]
+
+在 t=1, β₁=0.9 时：m₁ 只有 10% 的真实梯度，比值会被扭曲 3+ 倍
+</div>
+
+<p>解决方案就是直接除掉这个已知的折扣因子：</p>
+
+<div class="eq">
+m̂_t = m_t / (1-β₁ᵗ)
+v̂_t = v_t / (1-β₂ᵗ)
+</div>
+
+<p>修正后变成无偏估计，随着 t 增大，修正因子自动 → 1 并"退场"。</p>
+
+<h3>Part 4 - 解耦：AdamW 的权重衰减正确做法</h3>
+
+<p><strong>背景：</strong> L2 正则与权重衰减在 SGD 中等价：</p>
+
+<div class="eq">
+L_total = L_task + (λ/2)‖θ‖²
+∇L_total = ∇L_task + λθ
+
+SGD 更新：θ ← (1-ηλ)θ - η·∇L_task  ← 权重衰减项独立</div>
+
+<p><strong>问题：</strong> 如果在 Adam 中直接加 L2 梯度，会被二阶矩处理：</p>
+
+<div class="eq">
+g_t = ∇L_task + λθ
+v_t = β₂·v_{t-1} + (1-β₂)·g_t²
+
+实际权重衰减 ≈ (η/√v_t)·λθ
+</div>
+
+<div class="critical">
+<strong>病态缩放问题</strong><br>
+高梯度参数（v 大）的 L2 衰减被 1/√v 压缩得很小，低梯度参数（v 小）的衰减被放大——完全反了！这导致需要被狠狠约束的参数反而衰减最弱。
+</div>
+
+<p><strong>解决方案（AdamW）：</strong> 把权重衰减从梯度里解耦出来，绕过二阶矩缩放：</p>
+
+<div class="eq">
+g_t = ∇L_task           （只有任务梯度）
+m_t = β₁·m_{t-1} + (1-β₁)·g_t
+v_t = β₂·v_{t-1} + (1-β₂)·g_t²
+θ ← θ - η·m̂_t/√v̂_t - η·λ·θ    ← 独立的权重衰减项，系数对所有参数统一
+</div>
+
+<p>权重衰减现在直接作用，系数 ηλ 对所有参数统一，恢复了 L2 正则的原始意图。</p>
+
+<h3>Part 5 - 账单：Optimizer State 的显存成本</h3>
+
+<p><strong>每个参数维度维护的状态：</strong></p>
+
+<table>
+<tr><th>组件</th><th>精度</th><th>每参数字节</th><th>说明</th></tr>
+<tr><td>一阶矩 m</td><td>FP32</td><td>4</td><td>梯度的 EMA，用于 Momentum</td></tr>
+<tr><td>二阶矩 v</td><td>FP32</td><td>4</td><td>梯度平方的 EMA，用于自适应缩放</td></tr>
+<tr><td>FP32 主权重</td><td>FP32</td><td>4</td><td>混合精度中的高精度权重副本</td></tr>
+<tr style="background: #ffe6e6;"><td><strong>小计</strong></td><td>—</td><td><strong>12</strong></td><td><strong>Optimizer States（占 75%）</strong></td></tr>
+<tr><td>BF16 权重</td><td>BF16</td><td>2</td><td>前向反向计算用</td></tr>
+<tr><td>BF16 梯度</td><td>BF16</td><td>2</td><td>反向传播产生</td></tr>
+<tr style="background: #d5f4e6;"><td><strong>总计</strong></td><td>—</td><td><strong>16</strong></td><td><strong>每参数 16 字节</strong></td></tr>
+</table>
+
+<p><strong>为什么 Optimizer States 必须是 FP32？</strong></p>
+
+<p>浮点数的相对精度取决于尾数位数。在数值 1 附近的最小可分辨间隔（ULP）：</p>
+
+<div class="eq">
+BF16：ULP ≈ 1 × 2⁻⁸ ≈ 0.0039
+FP32：ULP ≈ 1 × 2⁻²³ ≈ 1.2×10⁻⁷
+
+单步权重更新量级：1e-5 ~ 1e-6  ← 小于 BF16 的 ULP！
+</div>
+
+<div class="critical">
+<strong>数值下溢的灾难</strong><br>
+用 BF16 存权重，把 1e-5 量级的更新加上去会被舍入吞掉——更新在数值上完全没有发生。成千上万步的微小增量必须被可靠地累积，只有 FP32 才能保证这一点。这不是"追求精度"，而是最基本的<strong>数值稳定性需求</strong>。
+</div>
+
+<p><strong>14B 模型的具体账单：</strong></p>
+
+<div class="eq">
+参数数量：14×10⁹
+每参数 16 字节 × 14×10⁹ = 224 GB 总显存
+
+其中：
+- 权重+梯度（BF16）：4 字节 × 14B = 56 GB  (25%)
+- Optimizer States（FP32）：12 字节 × 14B = 168 GB  (75%)
+
+单卡 A100 显存：80 GB  ← 远不足以容纳
+</div>
+
+<div class="summary">
+<strong>🎯 Week 4 的完整逻辑链：</strong>
+<ul>
+<li><strong>诊断：</strong> Part 1 的病态曲率 O(κ) → 标量 η 无法同时满足两个需求</li>
+<li><strong>解决方向：</strong> Part 2 的 Momentum/NAG 用时间维度平滑 → O(√κ)</li>
+<li><strong>解决步长：</strong> Part 3 的 AdaGrad → RMSProp → Adam 用参数维度自适应缩放</li>
+<li><strong>改正缺陷：</strong> Part 4 的 AdamW 解耦 L2 正则，修复病态缩放</li>
+<li><strong>系统基础：</strong> Part 5 的 Optimizer State 账单决定了分布式训练的必要性</li>
+</ul>
+每一步都是对前一步的深化或问题的严格解决，没有任何"魔法"。
+</div>
+
+<hr style="margin: 50px 0; border: none; border-top: 2px solid #bdc3c7;">
+
+<h2>Week 5：分布式训练的演进</h2>
+
+<h3>问题重述</h3>
+
+<p>224GB 显存远超单卡容量，必须用多张 GPU 协同。Week 5 的故事是：<strong>从朴素数据并行（DP）的多线程单进程，演进到 DDP 的多进程，再到 FSDP 的参数分片。每一步都解决了前一个方案的根本缺陷。</strong></p>
+
+<h3>Part 1 - DP 的困境</h3>
+
+<p><strong>DataParallel 的架构：</strong> 一个 Python 进程，多线程控制多张 GPU，每卡计算部分数据。</p>
+
+<div class="eq">
+[单进程 + 多线程]
+GPU 0 ──[计算]──┐
+GPU 1 ──[计算]──┼──→ GPU 0 汇总梯度 → 优化器更新 → 广播
+GPU 2 ──[计算]──┤        （接收其他卡的梯度）
+GPU 3 ──[计算]──┘
+</div>
+
+<p><strong>两个致命问题：</strong></p>
+
+<div class="grid">
+  <div class="grid-item">
+    <h4>计算维度：GIL 锁</h4>
+    <ul>
+      <li>单进程 → 所有线程共享一个 Python GIL</li>
+      <li>参数更新被强制序列化</li>
+      <li>其他 GPU 被迫等待 GPU 0 完成</li>
+    </ul>
+  </div>
+  <div class="grid-item">
+    <h4>通信维度：星形拓扑</h4>
+    <ul>
+      <li>所有梯度聚到 GPU 0（中心瓶颈）</li>
+      <li>GPU 0 显存压力 3 倍：本地+接收+广播</li>
+      <li>其他卡闲置，算力饥饿</li>
+    </ul>
+  </div>
+</div>
+
+<div class="critical">
+<strong>根本症结</strong><br>
+虽然数据被并行处理了，但计算和通信本质上是<strong>序列化的</strong>。实测 4 卡加速比只有 2.5-3x，远低于理想的 4x。GPU 0 是全局瓶颈。
+</div>
+
+<h3>Part 2 - DDP 的多进程突破</h3>
+
+<p><strong>DistributedDataParallel 的关键改进：</strong> <span class="highlight">每张 GPU 对应一个独立的 Python 进程</span>，而非共享一个 GIL。</p>
+
+<div class="eq">
+[多进程架构]
+进程 0       进程 1       进程 2       进程 3
+[GPU 0]     [GPU 1]     [GPU 2]     [GPU 3]
+ │           │           │           │
+独立的 GIL   独立的 GIL   独立的 GIL   独立的 GIL
+ │           │           │           │
+ └─── Ring All-Reduce 高效同步梯度 ───┘
+</div>
+
+<p><strong>多进程的威力：</strong></p>
+
+<ul>
+<li><strong>绕过 GIL：</strong> 前向、反向、参数更新都能真正并行，无中央序列化瓶颈</li>
+<li><strong>显存均衡：</strong> 每张卡只负责自己的数据，不需要接收其他卡的梯度</li>
+<li><strong>通信高效：</strong> 用 Ring All-Reduce，通信量与 GPU 数基本无关</li>
+</ul>
+
+<p><strong>为什么不需要同步权重？</strong> 梯度同步后，所有进程拥有<span class="highlight">完全相同的全局梯度</span>。用完全相同的算法（AdamW）和完全相同的输入去更新，结果必然相同——这是多进程架构的优雅性质。</p>
+
+<h3>Part 3 - Ring All-Reduce 的高效通信</h3>
+
+<p><strong>对比：星形 vs. 环形</strong></p>
+
+<table>
+<tr><th>拓扑</th><th>通信模式</th><th>总通信量</th><th>与 GPU 数关系</th></tr>
+<tr><td>星形（DP）</td><td>聚 + 散</td><td>2N×P</td><td>线性增长</td></tr>
+<tr style="background: #d5f4e6;"><td>环形（DDP）</td><td>Ring All-Reduce</td><td>2P</td><td><strong>与 N 无关！</strong></td></tr>
+</table>
+
+<p><strong>为什么能做到这一点？</strong> Ring All-Reduce 分两阶段：</p>
+
+<p><strong>阶段 1：Scatter-Reduce（梯度分散-约简）</strong> ——把每张卡的梯度分成 N 段，通过环形传递让每一段被所有卡相加（N-1 步）</p>
+
+<div class="eq">
+初始：
+  GPU 0: [g₀⁰, g₀¹, g₀², g₀³]
+  GPU 1: [g₁⁰, g₁¹, g₁², g₁³]
+  GPU 2: [g₂⁰, g₂¹, g₂², g₂³]
+  GPU 3: [g₃⁰, g₃¹, g₃², g₃³]
+
+N-1 步环形传递后（每步传递 P/N 字节，N 步总计 P 字节）：
+  GPU 0: [Σgⁱ⁰, _, _, _]   ← 持有第 0 段的求和结果
+  GPU 1: [_, Σgⁱ¹, _, _]    ← 持有第 1 段的求和结果
+  GPU 2: [_, _, Σgⁱ², _]
+  GPU 3: [_, _, _, Σgⁱ³]
+</div>
+
+<p><strong>阶段 2：All-Gather（全部聚集）</strong> ——再通过 N-1 步环形传递，让每张卡都收齐所有段</p>
+
+<div class="eq">
+最终：
+  所有 GPU 都有：[Σgⁱ⁰, Σgⁱ¹, Σgⁱ², Σgⁱ³]
+
+通信量分析：
+  Scatter-Reduce: (N-1) 步 × P/N 字节/步 = P 字节
+  All-Gather:    (N-1) 步 × P/N 字节/步 = P 字节
+  总计：≈ 2P    ← 与 GPU 数 N 无关！
+</div>
+
+<div class="critical">
+<strong>Ring All-Reduce 的威力</strong><br>
+通信总量始终约为 <span class="highlight">2 倍参数量</span>，与 GPU 数 N 基本无关。对比星形的 2N×P，当有 100 张卡时，环形的通信量是星形的 1/50！
+</div>
+
+<h3>Part 4 - FSDP 的参数分片</h3>
+
+<p><strong>DDP 仍然有冗余：</strong> 虽然解决了通信和 GIL 问题，但每张卡仍然存储<em>完整的模型</em>。4 张卡就是 4×224GB=896GB 的完全冗余。</p>
+
+<p><strong>FSDP 的创新：</strong> Fully Sharded Data Parallel，把参数也分片，做动态 All-Gather。</p>
+
+<div class="grid">
+  <div class="grid-item">
+    <h4>权重分片</h4>
+    <p>第 i 卡只存第 i 块的参数（比如前 25% 的层）。其他卡的参数需要时动态拉进来。</p>
+  </div>
+  <div class="grid-item">
+    <h4>前向时的动态 All-Gather</h4>
+    <p>需要某块参数时，从其他卡 All-Gather 拉进来，计算完立即释放，而不是始终占用。</p>
+  </div>
+</div>
+
+<div class="eq">
+前向传播示例（4 卡，每卡 25% 的参数）：
+  Layer 0-6:    GPU 0 本地有 → 直接用
+  Layer 7-13:   GPU 0 本地没有 → All-Gather 从 GPU 1 拉 → 计算 → 立即释放
+  Layer 14-20:  GPU 0 本地没有 → All-Gather 从 GPU 2 拉 → 计算 → 立即释放
+  Layer 21-27:  GPU 0 本地没有 → All-Gather 从 GPU 3 拉 → 计算 → 立即释放
+</div>
+
+<div class="critical">
+<strong>即用即删的关键</strong><br>
+参数不是一直放在那里，而是被频繁 All-Gather 和释放。这使得每张卡的静态显存大幅下降。DDP 需要 224GB，FSDP(4 卡) 只需约 56GB（+ 临时激活值）。
+</div>
+
+<p><strong>显存与通信的权衡：</strong></p>
+
+<table>
+<tr><th>方案</th><th>权重冗余</th><th>单卡静态显存</th><th>通信特性</th></tr>
+<tr><td>DDP</td><td>N 倍冗余</td><td>224 GB</td><td>Ring All-Reduce（2P）</td></tr>
+<tr style="background: #d5f4e6;"><td><strong>FSDP (4 卡)</strong></td><td><strong>无冗余</strong></td><td><strong>56 GB</strong></td><td><strong>动态 All-Gather（通信更多但显存大幅减少）</strong></td></tr>
+</table>
+
+<h3>Part 5 - Accelerate 框架</h3>
+
+<p><strong>问题：</strong> 每种分布式方案（DDP、FSDP、DeepSpeed）都有自己的 API。用户得维护多份代码。</p>
+
+<p><strong>解决方案：</strong> HuggingFace Accelerate 库提供统一接口。用户写一份标准的单卡训练代码，通过配置切换方案。</p>
+
+<div class="eq">
+from accelerate import Accelerator
+
+accelerator = Accelerator()
+model, optimizer, dataloader = accelerator.prepare(model, optimizer, dataloader)
+
+# 训练循环完全一样
+for batch in dataloader:
+    outputs = model(**batch)
+    loss = outputs.loss
+    accelerator.backward(loss)      # 自动同步梯度
+    optimizer.step()
+</div>
+
+<p><strong>配置选择方案：</strong></p>
+
+<div class="eq">
+accelerate config
+
+# 生成的 config.yaml
+distributed_type: MULTI_GPU     # 或 FSDP、DeepSpeed
+num_processes: 4
+mixed_precision: bf16
+</div>
+
+<p><strong>启动多卡训练：</strong></p>
+
+<div class="eq">
+# 用 Accelerate 的 launcher
+accelerate launch --multi_gpu --num_processes 4 train.py
+
+# 或用 PyTorch 的 torchrun
+torchrun --nproc_per_node=4 train.py
+</div>
+
+<div class="summary">
+<strong>Accelerate 的设计哲学</strong><br>
+底层通过适配器模式（Adapter Pattern）隐藏不同库的差异，用户永远不需要关心底层是哪个库。通过 YAML 配置文件切换方案，让分布式训练的上手成本从"学习三套 API"降到"改一个配置文件"。
+</div>
+
+<hr style="margin: 50px 0; border: none; border-top: 2px solid #bdc3c7;">
+
+<h2 id="summary">总结与展望</h2>
+
+<h3>Week 4-5 的完整逻辑链</h3>
+
+<p><strong>两个独立的问题，两条解决路线，最终在分布式框架中相交：</strong></p>
+
+<div class="grid">
+  <div class="grid-item">
+    <h4>Week 4：优化器维度</h4>
+    <ul>
+    <li>问题：单一 η 在病态曲率下无法同时满足稳定性和速度</li>
+    <li>解决链：Momentum（O(√κ)） → Adam（自适应）→ AdamW（L2 解耦）</li>
+    <li>成果：224GB 的 Optimizer State 账单（这是 Week 5 的"给定条件"）</li>
+    </ul>
+  </div>
+  <div class="grid-item">
+    <h4>Week 5：显存维度</h4>
+    <ul>
+    <li>问题：224GB 显存超过单卡（80GB）容量</li>
+    <li>解决链：DP（多线程）→ DDP（多进程）→ FSDP（分片）</li>
+    <li>成果：4 卡训练时，单卡显存降到 56GB，可行</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Week 6 的预告：ZeRO 显存消除</h3>
+
+<p>DDP 虽然解决了通信和显存倾斜，但每张卡仍然维护完整的 Optimizer State（168GB）。Week 6 的 ZeRO（Zero Redundancy Optimizer）将：</p>
+
+<ul>
+<li><strong>ZeRO-1：</strong> 切分 Optimizer States → 4 卡分别持有 1/4 的状态 → 单卡静态显存从 168GB 降到 42GB</li>
+<li><strong>ZeRO-2：</strong> 进一步切分梯度 → 再削减 28GB</li>
+<li><strong>ZeRO-3：</strong> 甚至切分权重 → 最终实现万亿参数模型在中等集群上的训练</li>
+</ul>
+
+<p>但 ZeRO 会引入额外的通信成本（从 DDP 的 2P 增到 ZeRO-3 的 3P）。这是显存与通信的显式权衡，需要在实际硬件和网络拓扑下精细调优。</p>
+
+<h3>学习要点总结</h3>
+
+<div class="note">
+<strong>核心价值所在</strong><br>
+这份报告的核心价值不在于记住公式或术语，而在于理解问题的根源与解决方案的选择逻辑。为什么需要 Momentum？因为病态曲率。为什么需要分布式训练？因为 Optimizer State 的显存代价。每个方法都是有针对性的改进。
+</div>
+
+<h3>参考资源</h3>
+
+<ul>
+<li><strong>优化器综述：</strong> <a href="https://www.ruder.io/optimizing-gradient-descent/">Sebastian Ruder - Optimizing Gradient Descent</a> —— 本报告关于优化器演进的公式与图示主要参考</li>
+<li><strong>All-Reduce 图示：</strong> <a href="https://zhuanlan.zhihu.com/p/504957661">知乎 - All-Reduce 与 Ring All-Reduce</a> —— 关于 Scatter-Reduce 和 All-Gather 的可视化解释</li>
+<li><strong>AdamW 论文：</strong> Loshchilov & Hutter (2019) - "Decoupled Weight Decay Regularization"</li>
+<li><strong>ZeRO 论文（Week 6）：</strong> Microsoft - "ZeRO: Memory Optimizations Toward Training Trillion-Parameter Models"</li>
+</ul>
+
+<p style="text-align: center; margin-top: 50px; color: #7f8c8d;">
+━━━━━━━━━━━━━━━━━━━━━━<br>
+📚 报告生成于 2026-11-13<br>
+学习周期：Week 4-5（Nov 9-13）<br>
+下一阶段：Week 6 ZeRO 显存消除与 DeepSpeed 实战
+</p>
+
+</body>
+</html>

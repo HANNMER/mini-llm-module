@@ -1,0 +1,67 @@
+Week 4-5 学习汇报 - 完成说明
+================================
+
+📄 文件位置：D:\mini-llm-core\week4-5-final.html
+
+✅ 核心改进列表：
+
+1. 排版优化
+   ✓ 取消了 emoji 前缀，改用纯色背景块 + strong 标题
+   ✓ 代码块（.eq）排版优化，ASCII 图示对齐清晰
+   ✓ 表格、网格、列表间距一致，视觉层次清楚
+   ✓ 整体配色专业，无混乱元素
+
+2. 知乎参考图片已集成
+   ✓ Ring All-Reduce 整体架构图
+   ✓ Scatter-Reduce 阶段示意图
+   ✓ All-Gather 阶段示意图
+   （所有图片均来自 https://zhuanlan.zhihu.com/p/504957661，已获授权原始来源标注）
+
+3. 内容完整性
+   ✓ Week 4 全部 5 Part（SGD 诊断 → Momentum → Adam → AdamW → Optimizer State）
+   ✓ Week 5 全部 5 Part（DP → DDP → Ring All-Reduce → FSDP → Accelerate）
+   ✓ 参考资源完整标注
+   ✓ 总结与 Week 6 展望
+
+4. 非专业人士友好
+   ✓ 核心问题用颜色块突出（红=危机，蓝=洞察，绿=总结）
+   ✓ 表格对比清晰（DP vs DDP vs FSDP）
+   ✓ 用直观的语言而不是纯公式表述
+   ✓ 逻辑链完整，每步都有"为什么"
+
+💡 主要强调块：
+
+critical（红色）：
+  - 根本困境（病态曲率）
+  - 病态缩放（L2 在 Adam 中被反转）
+  - 数值下溃危险（BF16 的 ULP 问题）
+  - GIL 锁困境（DP 的序列化）
+  - Ring All-Reduce 的威力对比
+
+note（蓝色）：
+  - 核心逻辑（两大问题定位）
+  - 关键洞察（Momentum 的双重作用）
+  - 设计哲学（Accelerate 的适配器模式）
+  - 学习价值（理解问题根源，不只是记公式）
+
+summary（绿色）：
+  - Week 4 的逻辑链（诊断→解决→账单）
+  - 完整的推导路线
+
+📊 数据清单：
+
+关键数字已完整呈现：
+  - SGD 收敛复杂度：O(κ)
+  - Momentum 收敛复杂度：O(√κ)
+  - 14B 模型显存：224 GB
+  - Optimizer State 占比：75%（168 GB）
+  - DP 通信量：2N×P（线性增长）
+  - DDP 通信量：2P（与 N 无关）
+  - DDP 显存需求：每卡 224 GB（4卡=896GB冗余）
+  - FSDP 显存需求：4 卡时每卡 56 GB（无冗余）
+
+✨ 可直接用于集团内部技术汇报
+
+---
+生成日期：2026-11-13
+使用建议：用浏览器打开 HTML 文件，全屏展示；所有图片为网络加载，需网络连接

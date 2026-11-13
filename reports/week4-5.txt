@@ -1,0 +1,90 @@
+● Week 4：模型是如何被训练的？优化器演进推导与手撕 AdamW（含 Optimizer State 深度探究，M1 验收）
+    ○ 背景：从模型结构走向训练动力学！ 第 3 周总装好了现代化 Transformer Block，但这些成百上千万参数到底是如何被更新与优化的？算法工程师必须穿透现代深度学习优化器的数学演进，手写 AdamW，并从底层深刻理解优化器状态（Optimizer State）的存储本质与显存账单。
+    ○ 核心必考点：
+
+        i. 【考点 1：SGD 与病态曲率探究】：
+
+            ● 推导朴素随机梯度下降（SGD）在病态条件（Ill-conditioned）、狭长峡谷地形下产生的严重振荡与进展迟缓现象，探讨 Hessian 矩阵特征值分布对收敛速度的制约；
+        ii. 【考点 2：动量法演进（Momentum 与 Nesterov 动量）】：
+
+            ● 分析指数移动平均（EMA）为何能在高方差振荡方向相互抵消、在一致下降方向累积速度；
+            ● 探究 NAG（Nesterov Accelerated Gradient）的“前瞻梯度（Look-ahead Gradient）”物理直觉与收敛性提升；
+        iii. 【考点 3：自适应学习率演进与 Adam 偏差修正】：
+
+            ● 设问剖析：AdaGrad 为什么会导致学习率单调递减枯竭？RMSProp 引入衰减因子是如何拯救历史二阶矩过度累加的？
+            ● 引导推导 Adam 一阶与二阶矩的偏差修正（Bias Correction）：证明在训练初始阶段为何必须对衰减系数的幂次进行归一化补偿，若无偏差修正会导致什么严重初值低估；
+        iv. 【考点 4：【核心推导】AdamW 的权重衰减解耦机制】：
+
+            ● 启发式设问：在 SGD 中，在 Loss 上增加 L2 正则项与直接在更新时按比例让权重衰减是严格等价的；为什么将这一做法原样照搬到自适应学习率优化器（如 Adam）时，会出现严重的“病态缩放”？
+            ● 白板数学证明：推导 L2 正则梯度在 Adam 中被二阶矩归一化后产生的反常行为（历史梯度大的参数权重衰减被过度惩罚缩小，历史梯度小的参数衰减过猛），进而推导 Loshchilov & Hutter 提出的 AdamW 如何将权重衰减彻底解耦出梯度更新；
+        v. 【考点 5：【核心 Insight】Optimizer State 存储本质、精度与显存代价深度探究】：
+
+            ● 存了什么？ 深度拆解 AdamW 在内存中维护的状态张量：一阶动量（梯度的指数移动平均）、二阶动量（梯度平方的指数移动平均）、以及更新步数计数器；
+            ● 有什么用？ 讲透其数学与物理作用：一阶动量提供惯性抗震荡，二阶动量充当对角 Hessian 预条件子（Diagonal Preconditioner），实现每个参数维度的自适应步长缩放；
+            ● 应该用什么精度存？为什么必须是 FP32？ 深入辨析：即使在 BF16/FP16 混合精度训练下，为什么 AdamW 的 Optimizer State（以及 Master Weights 主权重）必须严格使用 FP32 存储？若用低精度存储，在更新步长极微小时会发生怎样的数值下溢（Underflow）截断与有效梯度丢失风险？
+            ● 存储代价有多大？ 精确核算显存账单：
+
+                ○ 模型权重（FP16/BF16）：每个参数 2 字节；
+                ○ 梯度（FP16/BF16）：每个参数 2 字节；
+                ○ Optimizer States（FP32）：FP32 主权重 4 字节 + FP32 一阶动量 4 字节 + FP32 二阶动量 4 字节 = 每个参数 12 字节（加上临时动量通常核算为 12~16 字节/参数）；
+                ○ 得出硬核结论：优化器状态吃掉了模型静态显存的 75% 以上！ 为 M2 分布式训练中 ZeRO-1 的优化器状态切分奠定最坚固的理论基石；
+        vi. 【考点 6：手撕 AdamW 并完成单步训练（Training Step）闭环】：
+
+            ● 在 mini_llm_core/optim/ 中纯手工编写 AdamW 优化器类；
+            ● 结合 Week 3 总装的 Transformer Block，编写最小训练回路：前向计算 Loss → 反向反传梯度 → 手写 AdamW 执行 step → 验证参数完成真实更新。
+    ○ 预期收获：全链路白板推导现代优化器数学演进；深度吃透 Optimizer State 存储机理与精度显存代价；完成单卡单步训练闭环，顺利通过 M1 验收考核。
+    ○ → Checkpoint ②（W4 末 / M1 验收）：现代 Block 组装跑码 + AdamW 白板推导与训练步实操验证 + Optimizer State 显存精算。
+
+Checkpoint ② (W4 末 / M1 验收 · 架构与优化内核大考)
+├─ [代码现场演示]
+│  1. （Week3已完成，可忽略）现代化 Transformer Block 组装跑码：展示纯张量手写的包含 GQA、RoPE、RMSNorm 与 SwiGLU 的完整 Block 正常跑通前向与反向梯度检验；
+│  2. 手写 AdamW 单步训练验证：在手写的 Block 上执行完整训练步（前向 -> Loss -> 反向 -> step），打印权重更新前后差异与 optimizer state 的 tensor shape；
+│  3. 手写 AdamW 对比测试：在一个病态二次曲面目标函数上，现场运行手写 SGD、带动量 SGD 与 AdamW，动态绘制收敛轨迹曲线对比。
+│
+└─ [推导现场答辩]
+   1. 完整手推 AdamW 演进链（核心白板考题）：
+      - 阐明 Adam 一阶动量、二阶动量及其初始步偏差修正的数理直觉；
+      - 白板推导：为什么传统 L2 正则化在 Adam 中会导致有效衰减力度被梯度二阶矩无理扭曲？讲透 AdamW 解耦权重衰减的核心机制；
+   2. 【核心 Insight：Optimizer State 深入答辩】：
+      - AdamW 内部维护的这些 State 到底存了什么？有什么数学与物理作用？
+      - 为什么模型权重和梯度可以是 BF16，但优化器状态与 Master Weights 必须严格用 FP32 存储？若用低精度会有什么数值灾难？
+      - 现场核算显存账单：一个 14B 参数模型，静态优化器状态在单卡上总共需要占用多少 GB 显存？占模型静态显存的多大比例？
+
+
+● Week 5：数据并行演进与框架工程基石（DP → DDP → FSDP + Accelerate 实操）
+    ○ 背景：理解分布式训练的第一步是吃透数据并行（Data Parallelism）的经典演进脉络。学员必须从最底层的系统进程通信与通信原语（Broadcast, Scatter, Gather, All-Reduce）出发，理解数据并行如何解决单卡吞吐与算力瓶颈。
+    ○ 核心必考点：
+
+        i. 【考点 1：数据并行演进脉络剖析（DP → DDP → FSDP）】：
+
+            ■ 启发式设问：为什么单机多卡的朴素 DP（nn.DataParallel）在显存监控中总会出现 GPU 0 独占大显存、其他卡算力饥饿的严重倾斜？Python GIL 锁与单进程多线程模型对其吞吐构成了怎样的硬性制约？
+            ■ 通信拓扑与数学证明：
+
+                ■ 剖析 DDP（DistributedDataParallel）多进程架构（One Process per GPU）的通信隔离优势；
+                ■ 结合环状通信（Ring All-Reduce）拓扑，推导 Scatter-Reduce 与 All-Gather 两阶段通信量，证明总通信开销为何恒定约为两倍模型参数量（2 倍参数量），与节点卡数基本无关；
+            ■ 全分片机制前瞻：思考传统 DDP 为什么只能同步梯度却无法解决模型权重与优化器状态的冗余存储？引出 FSDP（FullyShardedDataParallel）在层级前向与反向中的动态 All-Gather 与即时释放机制；
+        ii. 【考点 2：分布式通信原语压测与 Accelerate 统一多卡编排】：
+
+            ■ 通信原语与拓扑探测：掌握 Broadcast, Scatter, Gather, All-Reduce 等核心通信原语，编写 4× L20 卡间 P2P 带宽与环状通信吞吐压测脚本；
+            ■ 工业级环境拉起：掌握 HuggingFace accelerate config 配置逻辑，理解其作为统一中间件如何解耦 DDP、DeepSpeed 与 FSDP，跑通 4 卡多进程拉起与梯度同步冒烟测试。
+    ○ 预期收获：吃透数据并行三大阶段的技术演进；掌握多进程分布式通信原语；跑通 4 卡基础拉起环境。
+
+● Week 6：经典论文精读：ZeRO 显存消除与通信开销全量推导（含 DeepSpeed 实战）
+    ○ 背景：ZeRO（Zero Redundancy Optimizer）本质上是数据并行（DP）的高级进化态。学员必须精读微软这篇奠基之作，彻底推透各阶段显存消除与通信开销的精准数学关系。
+    ○ 核心必考点：
+
+        i. 【考点 1：奠基论文精读——ZeRO 显存消除与通信开销全量推导】：
+
+            ■ 精读论文《ZeRO: Memory Optimizations Toward Training Trillion-Parameter Models》；
+            ■ 设问剖析与状态解构：结合 M1 W4 对 Optimizer State 显存账单（单参数 12 字节静态显存）的精算结论，设问：为什么传统数据并行中每张卡都必须冗余保存完整的优化器状态与梯度？ZeRO 是如何将状态切分转化为通信调度的？
+            ■ 白板数学推导（显存削减与通信开销）：
+
+                ■ 引导推导在多卡环境下开启 ZeRO-1（切分优化器状态）、ZeRO-2（切分优化器状态+梯度）、ZeRO-3（切分全部模型状态）时，单卡显存占用的削减比例；
+                ■ 证明通信量变化：为什么 ZeRO-1/2 的通信量与传统 DDP 完全持平（保持 2 倍参数量）？而 ZeRO-3 为什么会导致通信量激增 50%（达到 3 倍参数量）？
+            ■ 通信时序白板画图：现场绘制 ZeRO-3 在前向传播与反向传播中的参数生命周期：前向 All-Gather 拿权重（算完即丢）、反向 All-Gather 算梯度、Reduce-Scatter 分片聚合梯度的精确时序流；
+        ii. 【考点 2：DeepSpeed 工业级实战配置与显存验证】：
+
+            ■ 在 configs/ds_config.json 中纯手工编写 DeepSpeed 配置，配置 ZeRO-1/2/3 状态切分策略、BF16 混合精度、梯度累积步数（Gradient Accumulation）与梯度裁剪（Gradient Clipping）；
+            ■ 在 4× L20 集群上实操启动测试，监控并记录不同 ZeRO 阶段下的显存占用对比，验证理论推导的显存削减比率。
+    ○ 预期收获：推导级吃透 ZeRO-1/2/3 显存消除与通信开销；熟练掌握 DeepSpeed 工业级配置与调优。
+    ○ → Checkpoint ③（W2 末 / M2 前半月验收）：DP/DDP/ZeRO 显存通信白板推导 + 4 卡分布式框架跑通验证。

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4-5：优化器与分布式训练汇报</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 900px; margin: 0 auto; padding: 40px 20px; line-height: 1.8; color: #1a1a1a; background: #f9f9f9; }
+h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 10px; }
+h2 { color: #34495e; margin-top: 50px; }
+h3 { color: #7f8c8d; margin-top: 30px; }
+code, .eq { background: #ecf0f1; padding: 2px 6px; border-radius: 3px; font-family: "Courier New", monospace; }
+.eq { display: block; padding: 12px; margin: 15px 0; overflow-x: auto; border-left: 4px solid #3498db; }
+.critical { background: #ffe6e6; border-left: 4px solid #e74c3c; padding: 12px; margin: 15px 0; border-radius: 4px; }
+.note { background: #e8f4f8; border-left: 4px solid #3498db; padding: 12px; margin: 15px 0; border-radius: 4px; }
+.summary { background: #e8f5e9; border-left: 4px solid #27ae60; padding: 12px; margin: 15px 0; border-radius: 4px; }
+.highlight { background: #fff3cd; padding: 2px 4px; border-radius: 3px; }
+a { color: #3498db; }
+a:hover { text-decoration: underline; }
+.toc { background: #ecf0f1; padding: 20px; border-radius: 5px; margin: 20px 0; }
+.toc ul { margin: 10px 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 15px 0; }
+.grid-item { border: 1px solid #bdc3c7; padding: 12px; border-radius: 5px; background: white; }
+table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+td, th { border: 1px solid #bdc3c7; padding: 10px; text-align: left; }
+th { background: #34495e; color: white; }
+tr:nth-child(even) { background: #f9f9f9; }
+</style>
+</head>
+<body>
+
+<h1>📚 Week 4-5 学习汇报</h1>
+<h3>优化器演进与分布式训练完整指南</h3>
+<p style="color: #7f8c8d; font-size: 14px;">📅 2026-11-09 ~ 2026-11-13 &nbsp; | &nbsp; 👥 非专业人士友好版 &nbsp; | &nbsp; 🎯 技术汇报</p>
+
+<div class="note">
+<strong>💡 核心逻辑：</strong> 现代深度学习训练面临两个根本瓶颈——<em>第一是单一学习率在病态曲率下两头不讨好</em>（Week 4 的优化器演进从 SGD 到 AdamW），<em>第二是单张 GPU 显存无法容纳整个模型和优化器状态</em>（Week 5 的分布式训练从 DP 到 FSDP）。两个问题都有严格的数学推导和工程解决方案。
+</div>
+
+<div class="toc">
+<h3 style="margin-top: 0; color: #2c3e50;">📋 内容提纲</h3>
+<ul>
+<li><strong>Week 4 回顾：</strong> SGD 病态曲率诊断 → Momentum/NAG 加速 → Adam 自适应 → AdamW 解耦 → Optimizer State 账单</li>
+<li><strong>Week 5 新知：</strong> DP 的多线程困境 → DDP 多进程突破 → Ring All-Reduce 高效通信 → FSDP 参数分片 → Accelerate 框架统一</li>
+<li><strong>关键数字：</strong> 14B 模型需要 224GB 显存（75% 被优化器状态占用），必须用分布式训练</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>Week 4 简明重述</h2>
+
+<h3>问题：Optimizer State 的显存账单</h3>
+
+<p>Week 4 的最后一个部分（Part 5）建立了一个<strong>震撼性的数字</strong>——每个参数维度需要 16 字节显存：</p>
+
+<table>
+<tr><th>类别</th><th>精度</th><th>每参数字节</th><th>总量</th></tr>
+<tr><td>权重</td><td>BF16</td><td>2</td><td>28 GB</td></tr>
+<tr><td>梯度</td><td>BF16</td><td>2</td><td>28 GB</td></tr>
+<tr><td>FP32 主权重</td><td>FP32</td><td>4</td><td>56 GB</td></tr>
+<tr><td>一阶矩 m</td><td>FP32</td><td>4</td><td>56 GB</td></tr>
+<tr><td>二阶矩 v</td><td>FP32</td><td>4</td><td>56 GB</td></tr>
+<tr style="background: #ffe6e6; font-weight: bold;"><td>Optimizer States 小计</td><td>—</td><td>12</td><td>168 GB（75%！）</td></tr>
+</table>
+
+<div class="critical">
+<strong>🚨 关键认知：</strong> 权重和梯度（4 字节）只占总显存的 25%。Optimizer State（12 字节）占了 75%！这个比例直接导出了 Week 5 的整个结论——分布式训练的根本动机是<em>对 Optimizer State 做分片</em>（ZeRO-1），而不是对权重做分片。
+</div>
+
+<h3>为什么必须用 FP32 存 Optimizer State？</h3>
+
+<p>混合精度训练中，前向反向用 BF16（硬件加速），但权重更新必须用 FP32。原因是<strong>浮点数下溢机制</strong>：</p>
+
+<ul>
+<li><strong>BF16：</strong> 相对精度 ~ 0.39%，最小可分辨间隔（ULP）在 1 附近约为 0.0039</li>
+<li><strong>AdamW 的单步更新：</strong> 量级 ~ 1e-5 ~ 1e-6（远小于 BF16 的 ULP）</li>
+<li><strong>后果：</strong> 用 BF16 存权重，微小更新会被舍入丢失，参数"原地踏步"</li>
+<li><strong>解决：</strong> FP32 的 ULP ~ 1.2×10⁻⁷，足以累积这些微小增量</li>
+</ul>
+
+<div class="note">
+这不是"追求极限精度"，而是<strong>数值稳定性的硬性需求</strong>。万步训练中若无 FP32 主权重，梯度会在数值层面隐形失效。
+</div>
+
+<hr>
+
+<h2>Week 5：分布式训练演进</h2>
+
+<h3>背景：为什么必须多卡训练</h3>
+
+<p>224GB 显存远超单卡 A100 的 80GB，问题变成：<strong>如何用多张卡协同训练同一个模型？</strong> Week 5 的答案经历了三代演进。</p>
+
+<h2>Part 1：DP（DataParallel）的困境</h2>
+
+<h3>架构与问题</h3>
+
+<p><strong>DP 的想法：</strong> 一个 Python 进程，多线程控制多张 GPU，每卡计算一部分数据，梯度汇总到 GPU 0。</p>
+
+<div class="eq">
+GPU 0 ──[计算]──┐
+GPU 1 ──[计算]──┼──→ GPU 0 汇总梯度 → 优化器更新 → 广播新权重
+GPU 2 ──[计算]──┤
+GPU 3 ──[计算]──┘

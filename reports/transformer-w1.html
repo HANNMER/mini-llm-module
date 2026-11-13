@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<script src="transformer-w1_files/libs/clipboard/clipboard.min.js"></script>
+<script src="transformer-w1_files/libs/quarto-html/tabby.min.js"></script>
+<script src="transformer-w1_files/libs/quarto-html/popper.min.js"></script>
+<script src="transformer-w1_files/libs/quarto-html/tippy.umd.min.js"></script>
+<link href="transformer-w1_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="transformer-w1_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<link href="transformer-w1_files/libs/quarto-html/quarto-syntax-highlighting-7b89279ff1a6dce999919e0e67d4d9ec.css" rel="stylesheet" id="quarto-text-highlighting-styles"><meta charset="utf-8">
+  <meta name="generator" content="quarto-1.8.25">
+
+  <title>Transformer 第一周学习成果</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
+  <link rel="stylesheet" href="transformer-w1_files/libs/revealjs/dist/reset.css">
+  <link rel="stylesheet" href="transformer-w1_files/libs/revealjs/dist/reveal.css">
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="transformer-w1_files/libs/revealjs/dist/theme/quarto-534cd8e3a96973385dffff3f4709048d.css">
+  <link rel="stylesheet" href="slides.css">
+  <link href="transformer-w1_files/libs/revealjs/plugin/quarto-line-highlight/line-highlight.css" rel="stylesheet">
+  <link href="transformer-w1_files/libs/revealjs/plugin/reveal-menu/menu.css" rel="stylesheet">
+  <link href="transformer-w1_files/libs/revealjs/plugin/reveal-menu/quarto-menu.css" rel="stylesheet">
+  <link href="transformer-w1_files/libs/revealjs/plugin/quarto-support/footer.css" rel="stylesheet">
+  <style type="text/css">
+    .reveal div.sourceCode {
+      margin: 0;
+      overflow: auto;
+    }
+    .reveal div.hanging-indent {
+      margin-left: 1em;
+      text-indent: -1em;
+    }
+    .reveal .slide:not(.center) {
+      height: 100%;
+    }
+    .reveal .slide.scrollable {
+      overflow-y: auto;
+    }
+    .reveal .footnotes {
+      height: 100%;
+      overflow-y: auto;
+    }
+    .reveal .slide .absolute {
+      position: absolute;
+      display: block;
+    }
+    .reveal .footnotes ol {
+      counter-reset: ol;
+      list-style-type: none; 
+      margin-left: 0;
+    }
+    .reveal .footnotes ol li:before {
+      counter-increment: ol;
+      content: counter(ol) ". "; 
+    }
+    .reveal .footnotes ol li > p:first-child {
+      display: inline-block;
+    }
+    .reveal .slide ul,
+    .reveal .slide ol {
+      margin-bottom: 0.5em;
+    }
+    .reveal .slide ul li,
+    .reveal .slide ol li {
+      margin-top: 0.4em;
+      margin-bottom: 0.2em;
+    }
+    .reveal .slide ul[role="tablist"] li {
+      margin-bottom: 0;
+    }
+    .reveal .slide ul li > *:first-child,
+    .reveal .slide ol li > *:first-child {
+      margin-block-start: 0;
+    }
+    .reveal .slide ul li > *:last-child,
+    .reveal .slide ol li > *:last-child {
+      margin-block-end: 0;
+    }
+    .reveal .slide .columns:nth-child(3) {
+      margin-block-start: 0.8em;
+    }
+    .reveal blockquote {
+      box-shadow: none;
+    }
+    .reveal .tippy-content>* {
+      margin-top: 0.2em;
+      margin-bottom: 0.7em;
+    }
+    .reveal .tippy-content>*:last-child {
+      margin-bottom: 0.2em;
+    }
+    .reveal .slide > img.stretch.quarto-figure-center,
+    .reveal .slide > img.r-stretch.quarto-figure-center {
+      display: block;
+      margin-left: auto;
+      margin-right: auto; 
+    }
+    .reveal .slide > img.stretch.quarto-figure-left,
+    .reveal .slide > img.r-stretch.quarto-figure-left  {
+      display: block;
+      margin-left: 0;
+      margin-right: auto; 
+    }
+    .reveal .slide > img.stretch.quarto-figure-right,
+    .reveal .slide > img.r-stretch.quarto-figure-right  {
+      display: block;
+      margin-left: auto;
+      margin-right: 0; 
+    }
+  </style>
+</head>
+<body class="quarto-light">
+  <div class="reveal">
+    <div class="slides">
+
+<section id="title-slide" data-visibility="hidden" class="quarto-title-block center">
+  <h1 class="title">Transformer 第一周学习成果</h1>
+
+<div class="quarto-title-authors">
+</div>
+
+</section>
+<section id="attention-is-all-you-need" class="slide level2 cover">
+<h2>Attention Is All You Need</h2>
+<div class="eyebrow">
+ATTENTION IS ALL YOU NEED · WEEK 01 · 学习成果汇报
+</div>
+<div class="cover-title">
+从经典 Transformer<br>到现代 LLM
+</div>
+<div class="cover-sub">
+一条主线：放弃循环，让任意位置直接交换信息
+</div>
+<div class="hero-flow">
+<div>
+源序列<br><small>Token + Position</small>
+</div>
+<b>→</b>
+<div>
+Encoder<br><small>Self-Attention · FFN</small>
+</div>
+<b>⇢</b>
+<div>
+Decoder<br><small>Masked Self-Attention · Cross-Attention · FFN</small>
+</div>
+<b>→</b>
+<div>
+目标序列<br><small>逐 Token 生成</small>
+</div>
+</div>
+<div class="hero-thesis">
+<strong>核心命题</strong>　Attention 换来更好的并行性与更短的信息路径；代价是随序列长度平方增长的交互计算。
+</div>
+</section>
+<section id="原始-transformer先看整体地图" class="slide level2">
+<h2>原始 Transformer：先看整体地图</h2>
+<div class="lead">
+Encoder 编码源序列；Decoder 在已生成前缀和 Encoder 表示的条件下生成目标序列。
+</div>
+<figure class="architecture-figure">
+<img src="assets/transformer-annotated.png" alt="标注的原始 Transformer Encoder–Decoder 架构，显示位置编码、因果 Mask、多头与残差归一化的作用">
+<figcaption>
+架构依据 Vaswani et al.&nbsp;(2017), <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Figure 1</a>；基于本汇报已有架构图制作中文标注。
+</figcaption>
+</figure>
+</section>
+<section id="attention-的收益与代价" class="slide level2">
+<h2>Attention 的收益与代价</h2>
+<div class="cols">
+<div class="panel">
+<h3>
+原论文 Table 1 · 三种层的比较
+</h3>
+<div class="model-sketches">
+<div>
+<b>Recurrent · 逐步传递</b>
+<div class="rnn-chain">
+<span>x₁</span><i>→</i><span>x₂</span><i>→</i><span>x₃</span><i>→</i><span>x₄</span>
+</div>
+</div>
+<div>
+<b>Convolutional · 局部窗口</b>
+<div class="cnn-chain">
+<span>x₁</span><span>x₂</span><span>x₃</span><span>x₄</span><em>k = 3</em>
+</div>
+</div>
+</div>
+<table class="paper-table">
+<thead>
+<tr>
+<th>
+层类型
+</th>
+<th>
+每层计算
+</th>
+<th>
+顺序操作
+</th>
+<th>
+最大路径
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="focus">
+<td>
+Self-Attention
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L^2d)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+</tr>
+<tr>
+<td>
+Recurrent
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(Ld^2)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L)</annotation></semantics></math>
+</td>
+</tr>
+<tr>
+<td>
+Convolutional
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(kLd^2)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mo>log</mo><mi>k</mi></msub><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(\log_k L)</annotation></semantics></math>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="source">
+Table 1 重绘自 Vaswani et al.&nbsp;(2017) <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">原论文 PDF</a>；上方为机制示意。<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>：序列长度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>：表示维度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>：卷积核宽度。
+</div>
+<div class="note-box teal">
+平方级交互，换 <b>O(1) 顺序操作</b>与 <b>O(1) 最大路径</b>。
+</div>
+</div>
+<div class="panel">
+<h3>
+平方复杂度从哪里来？
+</h3>
+<div class="attention-sketch">
+<div class="attn-labels">
+<span>Q₁</span><span>Q₂</span><span>Q₃</span><span>Q₄</span>
+</div>
+<div class="attn-grid">
+<span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+</div>
+<div class="attn-caption">
+每个 Query × 全部 Key<br><b><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>×</mo><mi>L</mi></mrow><annotation encoding="application/x-tex">L\times L</annotation></semantics></math> 个交互</b>
+</div>
+</div>
+<div class="eqrow">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>L</mi><mo>×</mo><mi>d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">Q,K,V\in\mathbb{R}^{L\times d}</annotation></semantics></math>
+</div>
+<div class="eqrow">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>L</mi><mo>×</mo><mi>L</mi></mrow></msup></mrow><annotation encoding="application/x-tex">S=QK^\top\in\mathbb{R}^{L\times L}</annotation></semantics></math>
+</div>
+<div class="count-flow">
+<span><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> 个 Query</span><b>×</b><span>每个匹配 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> 个 Key</span><b>×</b><span>每点积约 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> 次运算</span>
+</div>
+<div class="result">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mo>:</mo><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">QK^\top: O(L^2d)</annotation></semantics></math> · <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>softmax</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>S</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>V</mi><mo>:</mo><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\operatorname{softmax}(S)V: O(L^2d)</annotation></semantics></math>
+</div>
+<div class="note-box orange">
+<b>元素数 ≠ 计算量</b><br>分数矩阵有 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>L</mi><mn>2</mn></msup><annotation encoding="application/x-tex">L^2</annotation></semantics></math> 个元素；完整概率张量形状为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">[</mo><mi>B</mi><mo>,</mo><mi>H</mi><mo>,</mo><mi>L</mi><mo>,</mo><mi>L</mi><mo stretchy="true" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[B,H,L,L]</annotation></semantics></math>。每元素 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math> 字节时，单个完整矩阵存储量 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><mi>B</mi><mi>H</mi><msup><mi>L</mi><mn>2</mn></msup><mi>s</mi></mrow><annotation encoding="application/x-tex">M=BHL^2s</annotation></semantics></math>。
+</div>
+</div>
+</div>
+</section>
+<section id="qkv缩放点积与多头注意力" class="slide level2">
+<h2>QKV、缩放点积与多头注意力</h2>
+<div class="mha-layout">
+<figure class="mha-figure">
+<div class="mha-x">
+输入 X · [B,L,D]
+</div>
+<div class="mha-down">
+↓ 各头从完整 X 学习独立投影
+</div>
+<div class="mha-heads">
+<div>
+<b>Head 1</b><span>Q₁ · K₁ · V₁</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+<div>
+<b>Head 2</b><span>Q₂ · K₂ · V₂</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+<div>
+<b>Head H</b><span>Qₕ · Kₕ · Vₕ</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+</div>
+<div class="mha-down">
+↓
+</div>
+<div class="mha-out">
+Concat 各头 → <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math> 输出投影
+</div>
+<figcaption>
+依据 Vaswani et al.&nbsp;(2017), <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Figure 2</a> 重绘。
+</figcaption>
+</figure>
+<div class="mha-explain">
+<div class="formula">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><mspace width="1.0em"></mspace><mi>K</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><mspace width="1.0em"></mspace><mi>V</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>V</mi></msub></mrow><annotation encoding="application/x-tex">Q=XW_Q,\quad K=XW_K,\quad V=XW_V</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>Attention</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>softmax</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V</annotation></semantics></math>
+</div>
+<div class="mha-definition">
+Q 是查询，K 是匹配依据，V 是被聚合的信息。
+</div>
+<div class="mha-reasons">
+<div class="mha-reason">
+<div class="mha-reason-title">
+<span>01 · 缩放点积</span><b>为什么除以 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>？</b>
+</div>
+<p>
+若 Q、K 各维独立、零均值、单位方差，点积方差约为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>k</mi></msub><annotation encoding="application/x-tex">d_k</annotation></semantics></math>；维度越高，Softmax 越容易饱和，梯度变小。
+</p>
+<div class="mha-chain">
+除以标准差 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math> <span>→</span> 方差约回到 1 <span>→</span> 缓解饱和
+</div>
+</div>
+<div class="mha-reason">
+<div class="mha-reason-title">
+<span>02 · 多头注意力</span><b>为什么需要多个头？</b>
+</div>
+<p>
+单头把多个位置的信息加权压成一个输出，不同位置的信号容易混在一起。
+</p>
+<div class="mha-chain">
+多个头并行关注不同位置与关系 <span>→</span> 缓解信息混合
+</div>
+</div>
+</div>
+<div class="softmax">
+稳定计算：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>softmax</mo><msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>i</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>m</mi></mrow></msup><mrow><msub><mo>∑</mo><mi>j</mi></msub><msup><mi>e</mi><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>−</mo><mi>m</mi></mrow></msup></mrow></mfrac><mo>,</mo><mspace width="0.222em"></mspace><mi>m</mi><mo>=</mo><msub><mo>max</mo><mi>j</mi></msub><msub><mi>x</mi><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">\operatorname{softmax}(x)_i=\frac{e^{x_i-m}}{\sum_j e^{x_j-m}},\ m=\max_jx_j</annotation></semantics></math>。减去同一个最大值不改结果，可避免指数上溢。
+</div>
+</div>
+</div>
+</section>
+<section id="位置编码attention-为什么不知道顺序" class="slide level2">
+<h2>位置编码：Attention 为什么不知道顺序？</h2>
+<div class="cols pos-cols">
+<div class="panel pos-visual">
+<h3>
+内容匹配本身没有绝对位置项
+</h3>
+<div class="tokens">
+<span>我</span><span>喜欢</span><span>吃</span><span>苹果</span>
+</div>
+<div class="plus">
+＋ 每个位置自己的位置向量
+</div>
+<div class="tokens positions">
+<span>PE₀</span><span>PE₁</span><span>PE₂</span><span>PE₃</span>
+</div>
+<div class="pos-cap">
+Token embedding + Positional Encoding → 输入表示
+</div>
+</div>
+<div class="panel">
+<h3>
+原始设计：正弦 / 余弦绝对位置编码
+</h3>
+<div class="pos-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><msub><mi>E</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mi>o</mi><mi>s</mi><mo>,</mo><mn>2</mn><mi>i</mi><mo stretchy="true" form="postfix">)</mo></mrow></msub><mo>=</mo><mo>sin</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>p</mi><mi>o</mi><mi>s</mi></mrow><msup><mn>10000</mn><mrow><mn>2</mn><mi>i</mi><mi>/</mi><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub></mrow></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">PE_{(pos,2i)}=\sin\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><msub><mi>E</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mi>o</mi><mi>s</mi><mo>,</mo><mn>2</mn><mi>i</mi><mo>+</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></msub><mo>=</mo><mo>cos</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>p</mi><mi>o</mi><mi>s</mi></mrow><msup><mn>10000</mn><mrow><mn>2</mn><mi>i</mi><mi>/</mi><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub></mrow></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">PE_{(pos,2i+1)}=\cos\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)</annotation></semantics></math>
+</div>
+<p>
+Attention 是内容寻址的加权求和；位置向量为输入补充语序信息。原论文希望正弦形式帮助模型利用相对位移关系。
+</p>
+<div class="note-box teal">
+设计期望不等于外推保证。长距离泛化仍有限，后续再研究 RoPE 等位置机制。
+</div>
+</div>
+</div>
+</section>
+<section id="因果-maskattention-为什么需要方向约束" class="slide level2">
+<h2>因果 Mask：Attention 为什么需要方向约束？</h2>
+<div class="lead mask-lead">
+Attention 默认允许每个位置读取整句；自回归预测下一个 Token 时，训练中的当前位置不能看到未来答案。
+</div>
+<div class="cols mask-cols">
+<div class="panel">
+<h3>
+“我 喜欢 吃 苹果” · 行为 Query，列为 Key
+</h3>
+<table class="mask">
+<thead>
+<tr>
+<th>
+Q &nbsp;K
+</th>
+<th>
+我
+</th>
+<th>
+喜欢
+</th>
+<th>
+吃
+</th>
+<th>
+苹果
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+我
+</th>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+喜欢
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+吃
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+苹果
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+</tr>
+</tbody>
+</table>
+<div class="legend">
+<span>✓ 当前与过去可见</span><span>× 未来位置屏蔽</span>
+</div>
+</div>
+<div class="panel">
+<div class="formula mask-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac></mrow><annotation encoding="application/x-tex">S=\frac{QK^\top}{\sqrt{d_k}}</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>←</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><msub><mi>S</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>≤</mo><mi>i</mi></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><mi>−</mi><mi>∞</mi><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>&gt;</mo><mi>i</mi></mtd></mtr></mtable></mrow></mrow><annotation encoding="application/x-tex">S_{ij}\leftarrow\begin{cases}S_{ij},&amp;j\le i\\-\infty,&amp;j&gt;i\end{cases}</annotation></semantics></math>
+</div>
+<div class="bad">
+<b>Softmax 前乘 0</b><span>未来分数变 0，但 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>0</mn></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">e^0=1</annotation></semantics></math>，仍分到概率。</span>
+</div>
+<div class="bad">
+<b>Softmax 后乘 0</b><span>未来权重虽清零，剩余有效权重通常不再和为 1。</span>
+</div>
+<div class="note-box teal">
+先将无效分数设为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">-\infty</annotation></semantics></math>，再 Softmax：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mi>∞</mi></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">e^{-\infty}=0</annotation></semantics></math>。
+</div>
+</div>
+</div>
+</section>
+<section id="ffn残差与-layernorm如何支撑深层堆叠" class="slide level2">
+<h2>FFN、残差与 LayerNorm：如何支撑深层堆叠？</h2>
+<div class="stack">
+<div class="stack-part">
+<strong>A</strong>
+<div>
+<h3>
+原始 Transformer 是 Post-LN
+</h3>
+<div class="residual-figure">
+<span>输入 x</span><i>→</i><span>子层 F(x)</span><i>→</i><span>残差相加 x + F(x)</span><i>→</i><span>LayerNorm</span><em>↳ x 走残差路径，绕过子层</em>
+</div>
+<div class="inline-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mo>LN</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">y=\operatorname{LN}(x+F(x))</annotation></semantics></math>
+</div>
+<p>
+Attention 交换位置间信息，逐位置 FFN 做非线性加工；原论文在<b>残差相加之后</b>归一化。<small><a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Vaswani et al., 2017, §3.1</a></small>
+</p>
+</div>
+</div>
+<div class="stack-part">
+<strong>B</strong>
+<div>
+<h3>
+LayerNorm 的统计量在哪里计算？
+</h3>
+<div class="norm-figure">
+<div>
+<b>BatchNorm</b><span class="norm-grid bn-grid"><i></i><i></i><i></i><i></i><i></i><i></i></span><small>跨样本，同一特征列</small>
+</div>
+<div>
+<b>LayerNorm</b><span class="norm-grid ln-grid"><i></i><i></i><i></i><i></i><i></i><i></i></span><small>单个 Token 的特征维</small>
+</div>
+</div>
+<p>
+同一 batch 有长度 5 与 100 的句子时，BN 要处理 padding、位置统计和训练 / 推理统计量；LN 对每个 Token 自行归一化，不依赖其他样本。<small>依据 <a href="https://arxiv.org/abs/1607.06450">Ba et al., 2016</a> 绘制；原 Transformer 论文未专门比较两者。</small>
+</p>
+</div>
+</div>
+<div class="stack-part">
+<strong>C</strong>
+<div>
+<h3>
+Post-LN 训练挑战 · 下周继续
+</h3>
+<p>
+LN 将 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">x+F(x)</annotation></semantics></math> 的激活分布重新规范化；若 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">F(x)</annotation></semantics></math> 相对残差 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> 过大，残差信号可能被淹没，深层优化更难。原论文使用 warmup；Pre-LN 将归一化移到子层前，让残差路径更直接：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mo>LN</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">y=x+F(\operatorname{LN}(x))</annotation></semantics></math>。<small><a href="https://proceedings.mlr.press/v119/xiong20b.html">Xiong et al., 2020</a></small>
+</p>
+</div>
+</div>
+</div>
+</section>
+<section id="纯张量手写-mha代码里实际有什么" class="slide level2">
+<h2>纯张量手写 MHA：代码里实际有什么？</h2>
+<div class="cols code-cols">
+<div class="panel shapes">
+<div>
+<b>输入</b><span>[B,L,D]</span>
+</div>
+<i>↓</i>
+<div>
+<b>Q/K/V 投影</b><span>q @ Wq 等；nn.Parameter 权重</span>
+</div>
+<i>↓</i>
+<div>
+<b>分头</b><span>[B,H,L,dₖ]</span>
+</div>
+<i>↓</i>
+<div>
+<b>分数 / 概率</b><span>[B,H,L,L]</span>
+</div>
+<i>↓</i>
+<div>
+<b>聚合 / 合头</b><span>[B,L,D]</span>
+</div>
+</div>
+<div class="code-panel">
+<h3>
+摘自现有 MHA.py · 核心实现
+</h3>
+<pre><code>Q = rearrange(q @ self.W_q,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+K = rearrange(k @ self.W_k,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+V = rearrange(v @ self.W_v,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+scores = einsum(Q, K,
+    "b h nq dh, b h nk dh -&gt; b h nq nk")
+scores = scores / math.sqrt(self.d_head)
+if mask is not None:
+    scores = scores.masked_fill(mask == 0, -1e9)
+attn_probs = softmax(scores)</code></pre>
+<div class="code-foot">
+使用基础权重张量与矩阵运算，未使用 nn.Linear。完整实现含 V 加权、合头与输出投影。
+</div>
+</div>
+</div>
+</section>
+<section id="现场验证因果-mask-的两个验收条件" class="slide level2">
+<h2>现场验证：因果 Mask 的两个验收条件</h2>
+<div class="demo">
+切换至 VS Code 展示
+</div>
+<div class="demo-cards">
+<div>
+<span>01</span><b>未来位置概率 = 0</b>
+<p>
+检查上三角 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>j</mi><mo>&gt;</mo><mi>i</mi></mrow><annotation encoding="application/x-tex">j&gt;i</annotation></semantics></math>：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">P_{ij}=0</annotation></semantics></math>。
+</p>
+</div>
+<div>
+<span>02</span><b>有效行概率和 = 1</b>
+<p>
+逐行检查 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>j</mi><mo>≤</mo><mi>i</mi></mrow></msub><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\sum_{j\le i}P_{ij}=1</annotation></semantics></math>（允许浮点误差）。
+</p>
+</div>
+</div>
+<div class="demo-foot">
+演示时同时核对扰动未来 Token 后，前缀位置的输出是否保持不变。<br>实际数值与输出由现场运行展示；此页不预填结果。
+</div>
+</section>
+<section id="为什么通用大模型广泛采用-decoder-only" class="slide level2">
+<h2>为什么通用大模型广泛采用 Decoder-Only？</h2>
+<div class="branches">
+<div>
+机器翻译等 Seq2Seq<br><small>源序列 → 目标序列</small>
+</div>
+<i>→</i>
+<div>
+Encoder–Decoder<br><small>编码源，再生成目标</small>
+</div>
+<div>
+通用自回归语言建模<br><small>网页 · 书籍 · 代码等文本</small>
+</div>
+<i>→</i>
+<div>
+Decoder-Only<br><small>读取前缀，预测下一 Token</small>
+</div>
+</div>
+<div class="chain">
+<span>无标注文本</span><i>→</i><span>每个位置提供下一个 Token 监督</span><i>→</i><span>因果注意力读取前缀</span><i>→</i><span>指令 / 上下文 / 生成统一成一条序列</span>
+</div>
+<div class="note-box teal llm">
+经过指令微调，模型进一步学习遵循用户指令。Decoder-Only 在<b>大规模自回归预训练</b>路线下统一了训练目标、数据利用和交互接口；Encoder–Decoder 仍可用于通用生成任务。
+</div>
+</section>
+<section id="六个维度从原始-transformer-到现代-llm" class="slide level2">
+<h2>六个维度：从原始 Transformer 到现代 LLM</h2>
+<div class="evolution">
+<div class="evo-head">
+<span>维度</span><span>原始 Transformer · 本周已学习</span><span>现代方向 · 后续深入</span>
+</div>
+<div>
+<span>整体架构</span><span>Encoder–Decoder</span><span>Decoder-Only</span>
+</div>
+<div>
+<span>位置与方向</span><span>正弦绝对位置编码；Decoder 因果 Mask</span><span>RoPE 等位置机制；保留因果注意力</span>
+</div>
+<div>
+<span>注意力计算</span><span>MHA；平方级分数矩阵</span><span>MHA / GQA 等；FlashAttention 等高效实现</span>
+</div>
+<div>
+<span>深层归一化</span><span>Post-LN：先残差相加，再 LN</span><span>Pre-LN 类结构</span>
+</div>
+<div>
+<span>归一化形式</span><span>LayerNorm</span><span>RMSNorm 等</span>
+</div>
+<div>
+<span>FFN 与训练效率</span><span>ReLU FFN；原论文训练配置</span><span>SwiGLU、可选 MoE 与优化配置</span>
+</div>
+</div>
+<div class="footnote">
+“现代方向”是演进地图，并非某个模型的统一组件清单。RoPE 算子验证、RMSNorm、SwiGLU 的实现与测试仍是下一阶段任务。
+</div>
+</section>
+<section id="本周总结与下一阶段计划" class="slide level2">
+<h2>本周总结与下一阶段计划</h2>
+<div class="summary">
+<div class="panel">
+<div class="eyebrow">
+THIS WEEK · 已完成学习
+</div>
+<h3>
+从组件清单走向设计因果链
+</h3>
+<div>
+<b>01</b>理解原始 Encoder–Decoder、三类 Attention 及 QKV 来源。
+</div>
+<div>
+<b>02</b>解释缩放、多头、位置编码、因果 Mask、FFN、残差与 LayerNorm 的作用。
+</div>
+<div>
+<b>03</b>能推导 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L^2d)</annotation></semantics></math> 计算量及 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">[</mo><mi>B</mi><mo>,</mo><mi>H</mi><mo>,</mo><mi>L</mi><mo>,</mo><mi>L</mi><mo stretchy="true" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[B,H,L,L]</annotation></semantics></math> 的显存压力。
+</div>
+<div>
+<b>04</b>已有纯张量 MHA 实现；虚拟机运行与 Mask 验收现场展示。
+</div>
+</div>
+<div class="panel plan">
+<div class="eyebrow">
+NEXT · 计划
+</div>
+<h3>
+从理解走向算子与数值验收
+</h3>
+<div>
+<b>01</b>RoPE 注入及相对位移性质验证。
+</div>
+<div>
+<b>02</b>RMSNorm 与 SwiGLU 实现、单元测试。
+</div>
+<div>
+<b>03</b>补齐 MHA / Mask 的数值验证与数学答辩。
+</div>
+<p>
+下一阶段以可运行代码和可复现断言作为完成标准。
+</p>
+</div>
+</div>
+
+</section>
+    </div>
+  <div class="quarto-auto-generated-content" style="display: none;">
+<div class="footer footer-default">
+
+</div>
+</div></div>
+
+  <script>window.backupDefine = window.define; window.define = undefined;</script>
+  <script src="transformer-w1_files/libs/revealjs/dist/reveal.js"></script>
+  <!-- reveal.js plugins -->
+  <script src="transformer-w1_files/libs/revealjs/plugin/quarto-line-highlight/line-highlight.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/pdf-export/pdfexport.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/reveal-menu/menu.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/reveal-menu/quarto-menu.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/quarto-support/support.js"></script>
+  
+
+  <script src="transformer-w1_files/libs/revealjs/plugin/notes/notes.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/search/search.js"></script>
+  <script src="transformer-w1_files/libs/revealjs/plugin/zoom/zoom.js"></script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script>
+
+  <script>
+
+      // Full list of configuration options available at:
+      // https://revealjs.com/config/
+      Reveal.initialize({
+'controlsAuto': true,
+'previewLinksAuto': false,
+'pdfSeparateFragments': false,
+'autoAnimateEasing': "ease",
+'autoAnimateDuration': 1,
+'autoAnimateUnmatched': true,
+'jumpToSlide': true,
+'menu': {"side":"left","useTextContentForMissingTitles":true,"markers":false,"loadIcons":false,"custom":[{"title":"Tools","icon":"<i class=\"fas fa-gear\"></i>","content":"<ul class=\"slide-menu-items\">\n<li class=\"slide-tool-item active\" data-item=\"0\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.fullscreen(event)\"><kbd>f</kbd> Fullscreen</a></li>\n<li class=\"slide-tool-item\" data-item=\"1\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.speakerMode(event)\"><kbd>s</kbd> Speaker View</a></li>\n<li class=\"slide-tool-item\" data-item=\"2\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.overview(event)\"><kbd>o</kbd> Slide Overview</a></li>\n<li class=\"slide-tool-item\" data-item=\"3\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.togglePdfExport(event)\"><kbd>e</kbd> PDF Export Mode</a></li>\n<li class=\"slide-tool-item\" data-item=\"4\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.toggleScrollView(event)\"><kbd>r</kbd> Scroll View Mode</a></li>\n<li class=\"slide-tool-item\" data-item=\"5\"><a href=\"#\" onclick=\"RevealMenuToolHandlers.keyboardHelp(event)\"><kbd>?</kbd> Keyboard Help</a></li>\n</ul>"}],"openButton":true},
+'smaller': false,
+ 
+        // Display controls in the bottom right corner
+        controls: false,
+
+        // Help the user learn the controls by providing hints, for example by
+        // bouncing the down arrow when they first encounter a vertical slide
+        controlsTutorial: false,
+
+        // Determines where controls appear, "edges" or "bottom-right"
+        controlsLayout: 'edges',
+
+        // Visibility rule for backwards navigation arrows; "faded", "hidden"
+        // or "visible"
+        controlsBackArrows: 'faded',
+
+        // Display a presentation progress bar
+        progress: true,
+
+        // Display the page number of the current slide
+        slideNumber: 'c/t',
+
+        // 'all', 'print', or 'speaker'
+        showSlideNumber: 'all',
+
+        // Add the current slide number to the URL hash so that reloading the
+        // page/copying the URL will return you to the same slide
+        hash: true,
+
+        // Start with 1 for the hash rather than 0
+        hashOneBasedIndex: false,
+
+        // Flags if we should monitor the hash and change slides accordingly
+        respondToHashChanges: true,
+
+        // Push each slide change to the browser history
+        history: true,
+
+        // Enable keyboard shortcuts for navigation
+        keyboard: true,
+
+        // Enable the slide overview mode
+        overview: true,
+
+        // Disables the default reveal.js slide layout (scaling and centering)
+        // so that you can use custom CSS layout
+        disableLayout: false,
+
+        // Vertical centering of slides
+        center: false,
+
+        // Enables touch navigation on devices with touch input
+        touch: true,
+
+        // Loop the presentation
+        loop: false,
+
+        // Change the presentation direction to be RTL
+        rtl: false,
+
+        // see https://revealjs.com/vertical-slides/#navigation-mode
+        navigationMode: 'linear',
+
+        // Randomizes the order of slides each time the presentation loads
+        shuffle: false,
+
+        // Turns fragments on and off globally
+        fragments: true,
+
+        // Flags whether to include the current fragment in the URL,
+        // so that reloading brings you to the same fragment position
+        fragmentInURL: false,
+
+        // Flags if the presentation is running in an embedded mode,
+        // i.e. contained within a limited portion of the screen
+        embedded: false,
+
+        // Flags if we should show a help overlay when the questionmark
+        // key is pressed
+        help: true,
+
+        // Flags if it should be possible to pause the presentation (blackout)
+        pause: true,
+
+        // Flags if speaker notes should be visible to all viewers
+        showNotes: false,
+
+        // Global override for autoplaying embedded media (null/true/false)
+        autoPlayMedia: null,
+
+        // Global override for preloading lazy-loaded iframes (null/true/false)
+        preloadIframes: null,
+
+        // Number of milliseconds between automatically proceeding to the
+        // next slide, disabled when set to 0, this value can be overwritten
+        // by using a data-autoslide attribute on your slides
+        autoSlide: 0,
+
+        // Stop auto-sliding after user input
+        autoSlideStoppable: true,
+
+        // Use this method for navigation when auto-sliding
+        autoSlideMethod: null,
+
+        // Specify the average time in seconds that you think you will spend
+        // presenting each slide. This is used to show a pacing timer in the
+        // speaker view
+        defaultTiming: null,
+
+        // Enable slide navigation via mouse wheel
+        mouseWheel: false,
+
+        // The display mode that will be used to show slides
+        display: 'block',
+
+        // Hide cursor if inactive
+        hideInactiveCursor: true,
+
+        // Time before the cursor is hidden (in ms)
+        hideCursorTime: 5000,
+
+        // Opens links in an iframe preview overlay
+        previewLinks: false,
+
+        // Transition style (none/fade/slide/convex/concave/zoom)
+        transition: 'fade',
+
+        // Transition speed (default/fast/slow)
+        transitionSpeed: 'default',
+
+        // Transition style for full page slide backgrounds
+        // (none/fade/slide/convex/concave/zoom)
+        backgroundTransition: 'none',
+
+        // Number of slides away from the current that are visible
+        viewDistance: 3,
+
+        // Number of slides away from the current that are visible on mobile
+        // devices. It is advisable to set this to a lower number than
+        // viewDistance in order to save resources.
+        mobileViewDistance: 2,
+
+        // The "normal" size of the presentation, aspect ratio will be preserved
+        // when the presentation is scaled to fit different resolutions. Can be
+        // specified using percentage units.
+        width: 1920,
+
+        height: 1080,
+
+        // Factor of the display size that should remain empty around the content
+        margin: 0,
+
+        // reveal.js plugins
+        plugins: [QuartoLineHighlight, PdfExport, RevealMenu, QuartoSupport,
+
+          RevealNotes,
+          RevealSearch,
+          RevealZoom
+        ]
+      });
+    </script>
+    <script id="quarto-html-after-body" type="application/javascript">
+      window.document.addEventListener("DOMContentLoaded", function (event) {
+        const tabsets =  window.document.querySelectorAll(".panel-tabset-tabby")
+        tabsets.forEach(function(tabset) {
+          const tabby = new Tabby('#' + tabset.id);
+        });
+        const isCodeAnnotation = (el) => {
+          for (const clz of el.classList) {
+            if (clz.startsWith('code-annotation-')) {                     
+              return true;
+            }
+          }
+          return false;
+        }
+        const onCopySuccess = function(e) {
+          // button target
+          const button = e.trigger;
+          // don't keep focus
+          button.blur();
+          // flash "checked"
+          button.classList.add('code-copy-button-checked');
+          var currentTitle = button.getAttribute("title");
+          button.setAttribute("title", "Copied!");
+          let tooltip;
+          if (window.bootstrap) {
+            button.setAttribute("data-bs-toggle", "tooltip");
+            button.setAttribute("data-bs-placement", "left");
+            button.setAttribute("data-bs-title", "Copied!");
+            tooltip = new bootstrap.Tooltip(button, 
+              { trigger: "manual", 
+                customClass: "code-copy-button-tooltip",
+                offset: [0, -8]});
+            tooltip.show();    
+          }
+          setTimeout(function() {
+            if (tooltip) {
+              tooltip.hide();
+              button.removeAttribute("data-bs-title");
+              button.removeAttribute("data-bs-toggle");
+              button.removeAttribute("data-bs-placement");
+            }
+            button.setAttribute("title", currentTitle);
+            button.classList.remove('code-copy-button-checked');
+          }, 1000);
+          // clear code selection
+          e.clearSelection();
+        }
+        const getTextToCopy = function(trigger) {
+          const outerScaffold = trigger.parentElement.cloneNode(true);
+          const codeEl = outerScaffold.querySelector('code');
+          for (const childEl of codeEl.children) {
+            if (isCodeAnnotation(childEl)) {
+              childEl.remove();
+            }
+          }
+          return codeEl.innerText;
+        }
+        const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+          text: getTextToCopy
+        });
+        clipboard.on('success', onCopySuccess);
+        if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+          const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+            text: getTextToCopy,
+            container: window.document.getElementById('quarto-embedded-source-code-modal')
+          });
+          clipboardModal.on('success', onCopySuccess);
+        }
+          var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+          var mailtoRegex = new RegExp(/^mailto:/);
+            var filterRegex = new RegExp('/' + window.location.host + '/');
+          var isInternal = (href) => {
+              return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+          }
+          // Inspect non-navigation links and adorn them if external
+         var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+          for (var i=0; i<links.length; i++) {
+            const link = links[i];
+            if (!isInternal(link.href)) {
+              // undo the damage that might have been done by quarto-nav.js in the case of
+              // links that we want to consider external
+              if (link.dataset.originalHref !== undefined) {
+                link.href = link.dataset.originalHref;
+              }
+            }
+          }
+        function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+          const config = {
+            allowHTML: true,
+            maxWidth: 500,
+            delay: 100,
+            arrow: false,
+            appendTo: function(el) {
+                return el.closest('section.slide') || el.parentElement;
+            },
+            interactive: true,
+            interactiveBorder: 10,
+            theme: 'light-border',
+            placement: 'bottom-start',
+          };
+          if (contentFn) {
+            config.content = contentFn;
+          }
+          if (onTriggerFn) {
+            config.onTrigger = onTriggerFn;
+          }
+          if (onUntriggerFn) {
+            config.onUntrigger = onUntriggerFn;
+          }
+            config['offset'] = [0,0];
+            config['maxWidth'] = 700;
+          window.tippy(el, config); 
+        }
+        const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+        for (var i=0; i<noterefs.length; i++) {
+          const ref = noterefs[i];
+          tippyHover(ref, function() {
+            // use id or data attribute instead here
+            let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+            try { href = new URL(href).hash; } catch {}
+            const id = href.replace(/^#\/?/, "");
+            const note = window.document.getElementById(id);
+            if (note) {
+              return note.innerHTML;
+            } else {
+              return "";
+            }
+          });
+        }
+        const findCites = (el) => {
+          const parentEl = el.parentElement;
+          if (parentEl) {
+            const cites = parentEl.dataset.cites;
+            if (cites) {
+              return {
+                el,
+                cites: cites.split(' ')
+              };
+            } else {
+              return findCites(el.parentElement)
+            }
+          } else {
+            return undefined;
+          }
+        };
+        var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+        for (var i=0; i<bibliorefs.length; i++) {
+          const ref = bibliorefs[i];
+          const citeInfo = findCites(ref);
+          if (citeInfo) {
+            tippyHover(citeInfo.el, function() {
+              var popup = window.document.createElement('div');
+              citeInfo.cites.forEach(function(cite) {
+                var citeDiv = window.document.createElement('div');
+                citeDiv.classList.add('hanging-indent');
+                citeDiv.classList.add('csl-entry');
+                var biblioDiv = window.document.getElementById('ref-' + cite);
+                if (biblioDiv) {
+                  citeDiv.innerHTML = biblioDiv.innerHTML;
+                }
+                popup.appendChild(citeDiv);
+              });
+              return popup.innerHTML;
+            });
+          }
+        }
+      });
+      </script>
+    
+
+</body></html>
