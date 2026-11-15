@@ -1,10 +1,10 @@
 import torch
 import torch.nn as nn
 
-from rmsnorm import RMSNorm
-from swiglu import SwiGLU
-from gqa import GroupQueryAttention
-from rope import RoPE
+from .rmsnorm import RMSNorm
+from .swiglu import SwiGLU
+from .gqa import GroupQueryAttention
+from .rope import RoPE
 
 class TransformerBlock(nn.Module):
     def __init__(self, d_model: int, n_heads: int, n_kv_heads: int, d_ff: int = None, max_len: int = 4096):

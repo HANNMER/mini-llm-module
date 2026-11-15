@@ -4,7 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange,einsum
 
-from rope import RoPE
+from .rope import RoPE
 
 
 class GroupQueryAttention(nn.Module):
