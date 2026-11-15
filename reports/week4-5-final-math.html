@@ -87,12 +87,14 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p>标量学习率 η 无法同时伺候两个互相制约的要求。以二次型 loss 为例，经过特征值分解，loss 在特征向量坐标系下完全解耦。</p>
 
 <div class="math-block">
-<p>二次型损失与坐标更新</p>
-\[L=\sum_i \frac{1}{2}\lambda_i z_i^2,\qquad z_{i,t+1}=(1-\eta\lambda_i)z_{i,t}\]
-<p>稳定性要求与最严苛约束：</p>
-\[\lvert 1-\eta\lambda_i\rvert<1\quad \text{对所有 }i,\qquad \eta<\frac{2}{\lambda_{\max}},\quad \eta_{\mathrm{opt}}\approx\frac{1}{\lambda_{\max}}\]
-<p>最小特征值方向的收敛速率与迭代复杂度：</p>
-\[1-\frac{1}{\kappa},\qquad \kappa=\frac{\lambda_{\max}}{\lambda_{\min}},\qquad \text{迭代步数}=O(\kappa)\]
+<p>\(L=\sum_i \frac12\lambda_i z_i^2\)</p>
+<p>每个坐标的更新：</p>
+\[z_i\leftarrow(1-\eta\lambda_i)z_i\]
+<p>稳定性要求：\(\lvert1-\eta\lambda_i\rvert<1\) 对所有 \(i\)</p>
+<p>最严苛约束：</p>
+\[\eta<\frac{2}{\lambda_{\max}}\quad\longrightarrow\quad \eta_{\mathrm{opt}}\approx\frac{1}{\lambda_{\max}}\]
+<p>最小特征值方向的收敛速率：\(1-\frac{1}{\kappa}\)，其中 \(\kappa=\frac{\lambda_{\max}}{\lambda_{\min}}\)</p>
+<p>所需迭代步数：\(O(\kappa)\) ← 病态决定了收敛速度</p>
 </div>
 
 <div class="critical">
@@ -105,7 +107,8 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p>关键洞察：不改 η，而是改"怎么用梯度"——用历史梯度的指数移动平均（EMA）。</p>
 
 <div class="math-block">
-\[v_t=\beta v_{t-1}+(1-\beta)\nabla L(\theta_t),\qquad \beta\approx0.9\]
+\[v_t=\beta v_{t-1}+(1-\beta)\nabla L(\theta_t)\]
+<p>\(\beta\) 通常取 \(0.9\)</p>
 \[\theta_{t+1}=\theta_t-\eta v_t\]
 </div>
 
@@ -124,15 +127,15 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 
 <div class="math-block">
 <p>AdaGrad：</p>
-\[G_t=G_{t-1}+g_t^2,\qquad \theta_{t+1}=\theta_t-\eta\frac{g_t}{\sqrt{G_t}+\epsilon}\]
+\[G_t=G_{t-1}+g_t^2,\qquad \theta\leftarrow\theta-\eta\frac{g_t}{\sqrt{G_t}+\epsilon}\]
 <p>问题：\(G_t\) 只增不减（\(O(t)\) 增长），学习率单调衰减到 0。</p>
 <p>RMSProp：</p>
-\[v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\qquad \theta_{t+1}=\theta_t-\eta\frac{g_t}{\sqrt{v_t}+\epsilon}\]
+\[v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\qquad \theta\leftarrow\theta-\eta\frac{g_t}{\sqrt{v_t}+\epsilon}\]
 <p>改进：EMA 让参数有了“记忆有限性”，学习率可以复活。</p>
-<p>Adam：</p>
-\[m_t=\beta_1m_{t-1}+(1-\beta_1)g_t\qquad\text{一阶矩}\]
-\[v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2\qquad\text{二阶矩}\]
-\[\theta_{t+1}=\theta_t-\eta\frac{\hat m_t}{\sqrt{\hat v_t}}\qquad\text{偏差修正后的更新}\]
+<p>Adam：同时用一阶矩 \(m_t\)（时间平滑）和二阶矩 \(v_t\)（逐参数自适应）</p>
+\[m_t=\beta_1m_{t-1}+(1-\beta_1)g_t\quad\leftarrow\text{一阶矩}\]
+\[v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2\quad\leftarrow\text{二阶矩}\]
+\[\theta\leftarrow\theta-\eta\frac{\hat m_t}{\sqrt{\hat v_t}}\quad\leftarrow\text{偏差修正后的值}\]
 </div>
 
 <div class="grid">
@@ -149,8 +152,9 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p><strong>偏差修正的必要性：</strong> 初始化 m₀=v₀=0 导致冷启动时的低估。在 t=1, β₁=0.9 时，m₁ 只有 10% 的真实梯度。解决方案是直接除掉这个已知的折扣因子：</p>
 
 <div class="math-block">
-\[\hat m_t=\frac{m_t}{1-\beta_1^t},\qquad \hat v_t=\frac{v_t}{1-\beta_2^t}\]
-<p>修正后变成无偏估计，随着 \(t\) 增大，修正因子自动趋近于 1 并“退场”。</p>
+\[\hat m_t=\frac{m_t}{1-\beta_1^t}\]
+\[\hat v_t=\frac{v_t}{1-\beta_2^t}\]
+<p>修正后变成无偏估计，随着 \(t\) 增大，修正因子自动 \(\rightarrow 1\) 并“退场”。</p>
 </div>
 
 <h3>Part 4 - 解耦：AdamW 的权重衰减</h3>
@@ -160,7 +164,8 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <div class="math-block">
 \[L_{\mathrm{total}}=L_{\mathrm{task}}+\frac{\lambda}{2}\lVert\theta\rVert^2\]
 \[\nabla L_{\mathrm{total}}=\nabla L_{\mathrm{task}}+\lambda\theta\]
-\[\theta_{t+1}=(1-\eta\lambda)\theta_t-\eta\nabla L_{\mathrm{task}}\qquad\text{SGD 中权重衰减项独立}\]
+<p>SGD 更新：</p>
+\[\theta\leftarrow(1-\eta\lambda)\theta-\eta\nabla L_{\mathrm{task}}\quad\leftarrow\text{权重衰减项独立}\]
 </div>
 
 <p><strong>问题：</strong> 如果在 Adam 中直接加 L2 梯度，会被二阶矩处理，导致衰减力度被无意间反向扭曲。</p>
@@ -173,10 +178,11 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p><strong>解决方案（AdamW）：</strong> 把权重衰减从梯度里解耦出来，绕过二阶矩缩放：</p>
 
 <div class="math-block">
-\[g_t=\nabla L_{\mathrm{task}}\qquad\text{只有任务梯度}\]
+\[g_t=\nabla L_{\mathrm{task}}\quad\text{（只有任务梯度）}\]
 \[m_t=\beta_1m_{t-1}+(1-\beta_1)g_t\]
 \[v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2\]
-\[\theta_{t+1}=\theta_t-\eta\frac{\hat m_t}{\sqrt{\hat v_t}}-\eta\lambda\theta_t\qquad\text{独立的权重衰减项}\]
+\[\theta\leftarrow\theta-\eta\frac{\hat m_t}{\sqrt{\hat v_t}}-\eta\lambda\theta\]
+<p>独立的权重衰减项，系数对所有参数统一。</p>
 </div>
 
 <h3>Part 5 - 账单：Optimizer State</h3>
@@ -196,9 +202,9 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p><strong>为什么 Optimizer States 必须是 FP32？</strong> 浮点数的相对精度取决于尾数位数。在数值 1 附近的最小可分辨间隔（ULP）：</p>
 
 <div class="math-block">
-\[\operatorname{ULP}_{\mathrm{BF16}}\approx 1\times2^{-8}\approx0.0039\]
-\[\operatorname{ULP}_{\mathrm{FP32}}\approx 1\times2^{-23}\approx1.2\times10^{-7}\]
-<p>单步权重更新量级：\(10^{-5}\sim10^{-6}\)，小于 BF16 的 ULP。</p>
+<p>BF16：\(\operatorname{ULP}\approx1\times2^{-8}\approx0.0039\)</p>
+<p>FP32：\(\operatorname{ULP}\approx1\times2^{-23}\approx1.2\times10^{-7}\)</p>
+<p>单步权重更新量级：\(1e\text{-}5\sim1e\text{-}6\) ← 小于 BF16 的 ULP！</p>
 </div>
 
 <div class="critical">
@@ -209,12 +215,12 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},cht
 <p><strong>14B 模型的具体账单：</strong></p>
 
 <div class="math-block">
-<p>参数数量与总显存：</p>
-\[N=14\times10^9,\qquad 16\ \text{字节/参数}\times14\times10^9=224\ \text{GB}\]
+<p>参数数量：\(14\times10^9\)</p>
+<p>每参数 16 字节 × \(14\times10^9\) = 224 GB 总显存</p>
 <p>其中：</p>
-\[4\ \text{字节/参数}\times14\text{B}=56\ \text{GB}\qquad\text{权重+梯度（BF16），25\%}\]
-\[12\ \text{字节/参数}\times14\text{B}=168\ \text{GB}\qquad\text{Optimizer States（FP32），75\%}\]
-<p>单卡 A100 显存：80 GB，远不足以容纳。</p>
+<p>权重+梯度（BF16）：4 字节 × 14B = 56 GB（25%）</p>
+<p>Optimizer States（FP32）：12 字节 × 14B = 168 GB（75%）</p>
+<p>单卡 A100 显存：80 GB ← 远不足以容纳</p>
 </div>
 
 <hr class="section-divider">
@@ -332,8 +338,8 @@ N-1 步环形传递后（每步 P/N 字节，N 步总计 P 字节）：
 </div>
 
 <div class="math-block">
-<p>最终结果：所有 GPU 都有完整的全局梯度。</p>
-\[\left[\sum_i g_i^0,\ \sum_i g_i^1,\ \sum_i g_i^2,\ \sum_i g_i^3\right]\]
+<p>最终结果：</p>
+\[\left[\Sigma g^{i0},\ \Sigma g^{i1},\ \Sigma g^{i2},\ \Sigma g^{i3}\right]\]
 </div>
 
 <div class="critical">
