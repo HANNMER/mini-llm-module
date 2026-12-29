@@ -1,0 +1,60 @@
+*{box-sizing:border-box}
+:root{--gold:#e0bb7e;--rule:#ffffff32;--edge:6vw}
+body{margin:0;background:#06090e;color:#f5f2ea;font:16px/1.6 "PingFang SC","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none;transition:color .25s}
+a:hover,.active,i,small,.caption,.source{color:var(--gold)}
+.sky{position:fixed;inset:-4%;background:url(space.webp) center/cover;z-index:-1;animation:drift 85s linear infinite alternate}
+@keyframes drift{to{transform:translate(-3%,3%)}}
+header,nav,.brand,footer,section,#list a{display:flex;align-items:center}
+header{position:absolute;inset:0 var(--edge) auto;justify-content:space-between;height:14svh;min-height:74px;z-index:1}
+.brand{font:18px Georgia;letter-spacing:.23em;gap:12px}
+svg{width:42px;color:var(--gold)}
+nav{gap:3vw;letter-spacing:.14em;font-size:14px}
+#home{height:100svh;min-height:520px;position:relative;overflow:hidden}
+.probe{position:absolute;width:min(76vw,125vh);left:69%;top:47%;transform:translate(-50%,-50%);animation:flight 30s ease-in-out infinite alternate}
+@keyframes flight{to{transform:translate(-52%,-52%) rotate(-2deg) scale(1.045)}}
+.paused :is(.sky,.probe){animation-play-state:paused}
+.title{position:absolute;left:var(--edge);top:46%;transform:translateY(-50%)}
+.caption,small{font:12px/1.5 sans-serif;letter-spacing:.19em}
+.caption:before{content:"";display:inline-block;width:40px;border-top:1px solid;vertical-align:middle;margin-right:16px}
+h1,h2{font:normal clamp(48px,6vw,108px)/1.2 'Songti SC','Noto Serif CJK SC',SimSun,serif;letter-spacing:.08em;margin:25px 0}
+.title p{color:#c0c1c4;letter-spacing:.14em;font-size:clamp(13px,1.1vw,18px)}
+footer{position:absolute;bottom:8%;left:var(--edge);gap:3vw}
+.record{width:76px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#100f0b 3%,transparent 4% 18%,#342616 19%,transparent 20%),repeating-radial-gradient(circle,transparent 0 1px,#160e0260 1.3px 2px),repeating-conic-gradient(from 25deg,#654221,#ffdf90 45deg,#a77237 75deg,#f6d993 99deg,#654221 145deg);box-shadow:0 0 35px #ffbb441f;border:1px solid #ca9956}
+footer a{font-size:18px;letter-spacing:.12em}
+footer a+a{padding-left:3vw;border-left:1px solid var(--rule)}
+small{display:block;margin-bottom:5px}
+i{font:normal 18px Arial;margin-left:12px}
+button{position:absolute;right:var(--edge);bottom:calc(8% + 14px);width:44px;height:44px;border-radius:100%;background:#0003;color:white;border:1px solid #ffffff66;cursor:pointer;font-size:16px}
+button:hover{border-color:var(--gold)}
+.inner .sky{opacity:.24}
+.page{width:min(850px,88%);margin:auto;padding:max(16svh,95px) 0 60px}
+.back{float:right;font-size:14px;color:#bbb}
+h2{font-size:44px}
+#list a,section{border-top:1px solid var(--rule);padding:20px 0;gap:5%;font-size:20px}
+#list i{margin-left:auto}
+span{display:block;font:14px/1.8 sans-serif;color:#b2b5bd;margin-top:5px}
+.source{display:inline-block;margin-top:22px}
+section{align-items:baseline;font-size:17px}
+h3,em{color:var(--gold);font:normal 14px sans-serif;letter-spacing:.1em;min-width:24%}
+em{margin-right:30px}
+section p{margin:10px 0}
+@media(max-width:740px){
+.brand{font-size:14px;gap:5px;letter-spacing:.13em}
+svg{width:32px}
+nav{font-size:12px;letter-spacing:.04em}
+header{height:10svh}
+.probe{width:min(113vw,73svh);top:33%;left:52%}
+.title{top:66%}
+h1{font-size:10vw;margin:14px 0}
+.title p{letter-spacing:.06em}
+footer{bottom:6%;gap:4vw}
+footer a{font-size:15px}
+footer i{display:none}
+.record{width:48px}
+button{bottom:6%}
+section{display:block}
+#list a{font-size:17px}
+span{font-size:13px}
+small,.caption{font-size:10px}
+}

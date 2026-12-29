@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大模型推理与部署原理讲义｜从 GPU 硬件到 vLLM / SGLang</title>
+
+
+
+<style>
+:root{
+  --paper:#F7F8FA;
+  --panel:#FFFFFF;
+  --ink:#171A21;
+  --ink-soft:#4D5668;
+  --ink-faint:#828C9E;
+  --rule:#DDE2EA;
+  --indigo:#264270;
+  --indigo-soft:#EDF2FA;
+  --teal:#0E686B;
+  --teal-soft:#EAF6F6;
+  --amber:#966200;
+  --amber-soft:#FDF6E7;
+  --rose:#983846;
+  --rose-soft:#FCF0F2;
+  --green:#1E6B47;
+  --green-soft:#ECF7F1;
+  --code-bg:#EFF2F6;
+  --svg-bg:#FAFBFD;
+  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
+  --sans:"Noto Sans SC",-apple-system,"Segoe UI","PingFang SC",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10131A; --panel:#171B24; --ink:#E6EAF2; --ink-soft:#A2ACBE;
+    --ink-faint:#6F7A8F; --rule:#283040; --indigo:#8CB2F0; --indigo-soft:#1D273A;
+    --teal:#5EC7CA; --teal-soft:#162C2E; --amber:#E3B341; --amber-soft:#2D2514;
+    --rose:#E68A96; --rose-soft:#2E1B1F; --green:#5BC491; --green-soft:#162B22;
+    --code-bg:#1D222D; --svg-bg:#141821;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10131A; --panel:#171B24; --ink:#E6EAF2; --ink-soft:#A2ACBE;
+  --ink-faint:#6F7A8F; --rule:#283040; --indigo:#8CB2F0; --indigo-soft:#1D273A;
+  --teal:#5EC7CA; --teal-soft:#162C2E; --amber:#E3B341; --amber-soft:#2D2514;
+  --rose:#E68A96; --rose-soft:#2E1B1F; --green:#5BC491; --green-soft:#162B22;
+  --code-bg:#1D222D; --svg-bg:#141821;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:16px;
+  line-height:1.84;
+  -webkit-font-smoothing:antialiased;
+}
+.topbar{
+  position:sticky; top:0; z-index:40;
+  backdrop-filter:blur(10px);
+  background:color-mix(in srgb, var(--paper) 88%, transparent);
+  border-bottom:1px solid var(--rule);
+}
+.topbar-inner{
+  max-width:960px; margin:0 auto; padding:10px 28px;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+.brand{
+  font:600 12px/1 var(--mono); letter-spacing:.1em; text-transform:uppercase;
+  color:var(--ink-soft); text-decoration:none;
+}
+.theme-btn{
+  border:1px solid var(--rule); background:var(--panel); color:var(--ink-soft);
+  border-radius:999px; padding:5px 12px; cursor:pointer;
+  font:500 12px/1.2 var(--mono); transition:.18s;
+}
+.theme-btn:hover{color:var(--indigo); border-color:var(--indigo)}
+
+.wrap{max-width:960px; margin:0 auto; padding:48px 28px 104px}
+
+.cover{margin-bottom:34px; padding-bottom:28px; border-bottom:2px solid var(--ink)}
+.kicker{
+  font:600 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase;
+  color:var(--indigo); margin:0 0 14px;
+}
+h1{
+  font-family:var(--serif); font-weight:700;
+  font-size:clamp(28px, 4.2vw, 40px); line-height:1.25;
+  letter-spacing:-.02em; margin:0; text-wrap:balance;
+}
+.sub{
+  font-size:16px; color:var(--ink-soft); margin:16px 0 0; line-height:1.75; max-width:68ch;
+}
+.meta{
+  display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:20px;
+  font:500 12px/1.4 var(--mono); color:var(--ink-faint);
+}
+
+.preface{
+  background:var(--indigo-soft);
+  border:1px solid color-mix(in srgb, var(--indigo) 24%, transparent);
+  border-radius:10px; padding:20px 22px; margin:26px 0 28px;
+}
+.preface-title{
+  font:600 11.5px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--indigo); margin:0 0 10px;
+}
+.preface p{margin:0; font-size:15.5px; line-height:1.8}
+.preface p + p{margin-top:8px}
+
+.toc{
+  border:1px solid var(--rule); border-radius:10px; background:var(--panel);
+  padding:20px 22px; margin:0 0 32px;
+}
+.toc h4{
+  margin:0 0 12px; font:600 11px/1 var(--mono); letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-faint);
+}
+.toc ol{
+  margin:0; padding:0; list-style:none;
+  display:grid; grid-template-columns:1fr 1fr; gap:4px 24px;
+}
+.toc a{
+  display:flex; gap:10px; align-items:baseline; padding:6px 0;
+  color:var(--ink-soft); text-decoration:none; font-size:14px;
+  border-bottom:1px dashed transparent; transition:.18s;
+}
+.toc a:hover{color:var(--indigo); border-bottom-color:color-mix(in srgb, var(--indigo) 35%, transparent)}
+.toc .n{font:600 11px/1 var(--mono); color:var(--indigo); min-width:34px}
+
+section{margin-top:60px; scroll-margin-top:68px}
+.chap-head{
+  display:flex; align-items:baseline; gap:12px;
+  padding-bottom:10px; border-bottom:1px solid var(--rule); margin-bottom:18px;
+}
+.chap-num{
+  font:600 11px/1 var(--mono); color:var(--indigo);
+  background:var(--indigo-soft); border:1px solid color-mix(in srgb, var(--indigo) 24%, transparent);
+  border-radius:5px; padding:5px 8px; flex:none; letter-spacing:.06em;
+}
+h2{
+  font-family:var(--serif); font-size:24px; font-weight:700;
+  line-height:1.35; letter-spacing:-.015em; margin:0;
+}
+h3{
+  font-family:var(--serif); font-size:18.5px; font-weight:700;
+  line-height:1.45; margin:34px 0 12px; color:var(--ink);
+}
+h3 .sec-id{
+  font:600 13px/1 var(--mono); color:var(--indigo); margin-right:8px;
+}
+p{margin:0 0 14px}
+ul,ol{margin:8px 0 16px; padding-left:1.35rem}
+li{margin:6px 0}
+strong{font-weight:680}
+code{
+  font-family:var(--mono); font-size:.87em;
+  background:var(--code-bg); padding:2px 6px; border-radius:4px;
+}
+pre{
+  overflow-x:auto; background:var(--code-bg); border:1px solid var(--rule);
+  border-radius:8px; padding:14px 16px; margin:16px 0 20px;
+  font:13.5px/1.65 var(--mono);
+}
+pre code{background:none; padding:0; font-size:inherit}
+
+/* Textbook semantic blocks */
+.def-box{
+  border:1px solid color-mix(in srgb, var(--indigo) 28%, var(--rule));
+  border-left:4px solid var(--indigo);
+  background:var(--indigo-soft);
+  border-radius:0 9px 9px 0;
+  padding:15px 18px; margin:18px 0 22px;
+}
+.def-box .box-label{
+  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--indigo); margin:0 0 8px; display:block;
+}
+.def-box p:last-child, .def-box ul:last-child{margin-bottom:0}
+
+.pitfall{
+  border:1px solid color-mix(in srgb, var(--amber) 34%, var(--rule));
+  border-left:4px solid var(--amber);
+  background:var(--amber-soft);
+  border-radius:0 9px 9px 0;
+  padding:15px 18px; margin:18px 0 22px;
+}
+.pitfall .box-label{
+  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--amber); margin:0 0 8px; display:block;
+}
+.pitfall p:last-child, .pitfall ul:last-child{margin-bottom:0}
+
+.key-box{
+  border:1px solid color-mix(in srgb, var(--teal) 30%, var(--rule));
+  border-left:4px solid var(--teal);
+  background:var(--teal-soft);
+  border-radius:0 9px 9px 0;
+  padding:15px 18px; margin:18px 0 22px;
+}
+.key-box .box-label{
+  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--teal); margin:0 0 8px; display:block;
+}
+.key-box p:last-child, .key-box ul:last-child{margin-bottom:0}
+
+.takeaway{
+  border:1px solid color-mix(in srgb, var(--green) 30%, var(--rule));
+  border-left:4px solid var(--green);
+  background:var(--green-soft);
+  border-radius:0 9px 9px 0;
+  padding:15px 18px; margin:20px 0 22px;
+}
+.takeaway .box-label{
+  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--green); margin:0 0 8px; display:block;
+}
+.takeaway p:last-child, .takeaway ul:last-child{margin-bottom:0}
+
+.theorem{
+  background:var(--panel); border:1px solid var(--rule);
+  border-top:3px solid var(--indigo); border-radius:8px;
+  padding:18px 20px; margin:18px 0 22px; overflow-x:auto;
+}
+.theorem .thm-title{
+  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--indigo); margin:0 0 10px; display:block;
+}
+.theorem p{font-size:14.8px; color:var(--ink-soft); margin:7px 0}
+.theorem mjx-container[display="true"]{margin:.85em 0 !important}
+
+.diagram-card{
+  background:var(--panel); border:1px solid var(--rule); border-radius:10px;
+  padding:16px 18px; margin:20px 0 24px; overflow-x:auto;
+}
+.diagram-card svg{display:block; width:100%; height:auto; max-width:860px; margin:0 auto}
+.diagram-cap{
+  text-align:center; font-size:13px; color:var(--ink-faint); margin-top:10px;
+}
+
+.grid-2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:18px 0 22px}
+.card{
+  background:var(--panel); border:1px solid var(--rule); border-radius:9px; padding:16px 18px;
+}
+.card h4{margin:0 0 8px; font-size:15.5px; color:var(--indigo)}
+.card p:last-child, .card ul:last-child{margin-bottom:0}
+
+table{
+  width:100%; border-collapse:collapse; margin:18px 0 24px;
+  font-size:14px; background:var(--panel); border:1px solid var(--rule); border-radius:8px; overflow:hidden;
+}
+th, td{border-bottom:1px solid var(--rule); padding:10px 13px; text-align:left; vertical-align:top}
+th{background:var(--code-bg); font-weight:650; color:var(--ink)}
+tr:last-child td{border-bottom:none}
+
+.hl{
+  background:color-mix(in srgb, var(--amber) 18%, transparent);
+  padding:1px 5px; border-radius:4px; font-weight:650;
+}
+.pill{
+  display:inline-block; font:600 11px/1.2 var(--mono);
+  padding:3px 7px; border-radius:999px;
+  background:var(--indigo-soft); color:var(--indigo);
+}
+
+footer{
+  margin-top:64px; padding-top:22px; border-top:1px solid var(--rule);
+  color:var(--ink-faint); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;
+}
+
+@media (max-width:700px){
+  .wrap{padding:32px 18px 72px}
+  .toc ol, .grid-2{grid-template-columns:1fr}
+  .topbar-inner{padding:10px 18px}
+}
+</style>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  chtml: { matchFontHeight: false }
+};
+</script>
+<script defer src="tex-svg.js"></script>
+</head>
+<body><style>
+ .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
+ mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
+ @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
+ </style><a class="return-link" href="../index.html#notes">←　学习笔记</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">LLM Inference Textbook · Volume I</a>
+    <button class="theme-btn" id="themeToggle" type="button">切换明/暗主题</button>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+
+  <div class="cover">
+    <p class="kicker">Systems for Large Language Models · Structured Textbook</p>
+    <h1>大模型推理与部署原理讲义</h1>
+    <p class="sub">按照“硬件物理约束 → 自回归执行模型 → 算子与显存优化 → 调度与流水线 → 缓存与解码算法 → 多卡并行 → 工程选型”的严格逻辑顺序编排，系统建立现代大模型推理引擎（vLLM / SGLang）的完整知识体系。</p>
+    <div class="meta">
+      <span>版本：2026-12-17</span>
+      <span>硬件参照：NVIDIA L20 (46 GB HBM · ~864 GB/s · ~119 TFLOPS FP16/BF16)</span>
+      <span>前置要求：零基础起步，按章节逐层递进</span>
+    </div>
+  </div>
+
+  <div class="preface">
+    <div class="preface-title">全书核心脉络</div>
+    <p>现代大模型推理引擎的所有优化，都沿着<strong>两条底层物理主轴</strong>展开：一是<strong>算子与显存层</strong>（减少 GPU 内部 HBM ↔ SRAM 搬运、消灭 HBM 碎片以容纳更大并发），二是<strong>调度与缓存层</strong>（消灭批处理空等、长短请求卡顿、CPU 同步气泡以及重复前缀与固定语法骨架的无效计算）。</p>
+    <p>当单卡容量或带宽触顶时，再叠加<strong>多卡并行层</strong>（DP / TP / EP / PP）。每一项机制都不是孤立技巧，而是上一层物理约束的自然推论。</p>
+  </div>
+
+  <nav class="toc">
+    <h4>目录 · Contents</h4>
+    <ol>
+      <li><a href="#ch1"><span class="n">Ch 1</span>GPU 硬件架构与执行模型（HBM / SRAM / Kernel）</a></li>
+      <li><a href="#ch2"><span class="n">Ch 2</span>大模型自回归推理：Prefill 与 Decode 两阶段</a></li>
+      <li><a href="#ch3"><span class="n">Ch 3</span>算子与显存层优化：FlashAttention 与 PagedAttention</a></li>
+      <li><a href="#ch4"><span class="n">Ch 4</span>调度与流水线：Continuous Batching、Chunked Prefill 与异步重叠</a></li>
+      <li><a href="#ch5"><span class="n">Ch 5</span>缓存与解码算法：vLLM vs SGLang 核心底层机制</a></li>
+      <li><a href="#ch6"><span class="n">Ch 6</span>多卡分布式推理并行：DP、TP、EP 与 PP</a></li>
+      <li><a href="#ch7"><span class="n">Ch 7</span>全景总表、引擎选型与 vLLM 参数映射</a></li>
+    </ol>
+  </nav>
+
+  <!-- ==================== CHAPTER 1 ==================== -->
+  <section id="ch1">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 1</span>
+      <h2>GPU 硬件架构与执行模型</h2>
+    </div>
+
+    <h3><span class="sec-id">1.1</span>GPU 内部存储与计算层级</h3>
+    <p>理解推理性能的第一步，是看清一张 NVIDIA GPU 内部真实的硬件分工。GPU 的内部结构与普通计算机完全同构，由以下 4 个核心物理部件组成：</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:22%">GPU 内部部件</th>
+          <th style="width:24%">对应的普通电脑部件</th>
+          <th>物理职责与量级特征（以 L20 为例）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>HBM（高带宽显存）</strong></td>
+          <td>主板上的内存条（RAM）</td>
+          <td>容量大（<strong>46 GB</strong>），带宽相对有限（<strong>~864 GB/s</strong>）；<strong>只负责大容量存储，没有任何计算电路</strong>。</td>
+        </tr>
+        <tr>
+          <td><strong>显存总线（Memory Bus）</strong></td>
+          <td>内存通道</td>
+          <td>连接 HBM 与芯片内部的物理数据通路，决定 HBM ↔ 芯片的传输带宽上限。</td>
+        </tr>
+        <tr>
+          <td><strong>SRAM（片上高速缓存）</strong></td>
+          <td>CPU 内部的 L1 缓存 + 寄存器</td>
+          <td>包括 Shared Memory 与寄存器；容量极小（整卡仅几十 MB），但带宽极高（十几 TB/s，比 HBM 快 10~20 倍），紧挨着计算核心暂存正在运算的小块操作数。</td>
+        </tr>
+        <tr>
+          <td><strong>Tensor Core</strong></td>
+          <td>CPU 内部的运算器（ALU）</td>
+          <td>专门执行矩阵乘加运算（FP16/BF16 算力约 <strong>119 TFLOPS</strong>）；自身不存数据，运算电路只能直接从 SRAM 读数并写回 SRAM。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pitfall">
+      <span class="box-label">核心易错辨析 · 物理位置与真实瓶颈</span>
+      <ul>
+        <li><strong>瓶颈不在 CPU ↔ GPU 之间</strong>：在线服务启动后，模型权重与 KV Cache 均常驻 GPU HBM；每次请求经由 PCIe 传入 GPU 的仅是几 KB 的 Token 编号。<strong>真正卡住性能的，是 GPU 内部 HBM 经显存总线到 SRAM 的数据搬运。</strong></li>
+        <li><strong>计算不在 HBM 上发生，SRAM 也不是传输线</strong>：HBM 是大容量内存，显存总线是传输线，SRAM 是紧邻 Tensor Core 的片上极速小内存。任何计算都必须走 <code>HBM → 显存总线 → SRAM → Tensor Core → SRAM → 显存总线 → HBM</code> 的闭环。</li>
+      </ul>
+    </div>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GPU HBM SRAM Tensor Core 数据流图">
+        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"/>
+        <rect x="26" y="24" width="248" height="196" rx="10" fill="var(--indigo-soft)" stroke="var(--indigo)" stroke-width="1.6"/>
+        <text x="150" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">HBM 显存 (46 GB)</text>
+        <text x="150" y="68" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">GPU 唯一大容量内存（无计算电路）</text>
+        <rect x="44" y="84" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <text x="150" y="105" text-anchor="middle" font-size="12.5" fill="var(--ink)">1. 模型权重 Weights（静态常驻）</text>
+        <rect x="44" y="126" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <text x="150" y="147" text-anchor="middle" font-size="12.5" fill="var(--ink)">2. KV Cache（单请求期常驻）</text>
+        <rect x="44" y="168" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <text x="150" y="189" text-anchor="middle" font-size="12.5" fill="var(--ink)">3. 激活值 Activations（跨 Kernel 暂存）</text>
+
+        <line x1="284" y1="104" x2="404" y2="104" stroke="var(--rose)" stroke-width="2.4"/>
+        <polygon points="404,98 416,104 404,110" fill="var(--rose)"/>
+        <line x1="416" y1="142" x2="296" y2="142" stroke="var(--indigo)" stroke-width="2.4"/>
+        <polygon points="296,136 284,142 296,148" fill="var(--indigo)"/>
+        <text x="350" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rose)">显存总线 ~864 GB/s</text>
+        <text x="350" y="127" text-anchor="middle" font-size="11" fill="var(--ink-soft)">核心访存瓶颈</text>
+        <text x="350" y="162" text-anchor="middle" font-size="11" fill="var(--indigo)">Kernel 结束必须写回</text>
+
+        <rect x="426" y="24" width="388" height="196" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+        <text x="620" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="var(--teal)">GPU 芯片内部（执行 1 个 CUDA Kernel）</text>
+
+        <rect x="448" y="74" width="146" height="122" rx="8" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <text x="521" y="102" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--ink)">SRAM 片上缓存</text>
+        <text x="521" y="122" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">几十 MB · 十几 TB/s</text>
+        <text x="521" y="148" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">暂存当前小块 Tile</text>
+        <text x="521" y="170" text-anchor="middle" font-size="11" fill="var(--rose)">Kernel 结束即清空</text>
+
+        <line x1="600" y1="122" x2="646" y2="122" stroke="var(--teal)" stroke-width="2.2"/>
+        <polygon points="646,117 656,122 646,127" fill="var(--teal)"/>
+        <line x1="656" y1="148" x2="610" y2="148" stroke="var(--teal)" stroke-width="2.2"/>
+        <polygon points="610,143 600,148 610,153" fill="var(--teal)"/>
+
+        <rect x="662" y="74" width="132" height="122" rx="8" fill="var(--panel)" stroke="var(--green)" stroke-width="1.4"/>
+        <text x="728" y="106" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--green)">Tensor Core</text>
+        <text x="728" y="128" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">矩阵乘加核心</text>
+        <text x="728" y="150" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">~119 TFLOPS</text>
+        <text x="728" y="172" text-anchor="middle" font-size="11" fill="var(--ink-faint)">只计算不存数</text>
+      </svg>
+      <div class="diagram-cap">图 1.1：GPU 内部真实存储与计算数据流闭环</div>
+    </div>
+
+    <h3><span class="sec-id">1.2</span>算子（Operator）、CUDA Kernel 与 HBM 三类数据</h3>
+    <div class="def-box">
+      <span class="box-label">定义 1.1 · 算子与 CUDA Kernel</span>
+      <ul>
+        <li><strong>算子（Operator / Op）</strong>：深度学习框架中最小的基本数学运算单元，如矩阵乘 <code>MatMul</code>（<code>x @ W</code>）、<code>Softmax</code>、逐元素加法 <code>Add</code>。一个 Transformer 层即由十余个算子顺序串联而成。</li>
+        <li><strong>CUDA Kernel（核函数）</strong>：算子在 NVIDIA GPU 上执行的底层 C++/CUDA 并行程序。框架每调用 1 个独立算子，CPU 便向 GPU 发射对应的 CUDA Kernel。</li>
+      </ul>
+    </div>
+
+    <p><strong>核心执行铁律</strong>：<span class="hl">不同 CUDA Kernel 之间无法通过 SRAM 传递数据。</span>每个 Kernel 启动时在芯片内部申请一小块 SRAM 暂存正在处理的数据块；Kernel 一结束，其占用的 SRAM 立即清空释放。因此，每个独立 Kernel 必须从 HBM 读取输入张量，算完后必须将输出写回 HBM，供下一个 Kernel 再次读出。</p>
+
+    <p>由此自然导出推理期间 <strong>HBM 中实际存放的 3 类数据</strong>（并非只有模型权重）：</p>
+    <ol>
+      <li><strong>模型权重（Weights）</strong>：服务启动时一次性加载进 HBM，推理全程静态常驻、只读不改（如 7B BF16 模型约 14 GB）。</li>
+      <li><strong>KV Cache</strong>：单条请求在生成周期内动态积累并保留的历史注意力缓存，请求结束后释放或转入前缀缓存池。</li>
+      <li><strong>激活值（Activations）</strong>：前向计算过程中，每两个独立 CUDA Kernel 之间交接的临时中间张量（如本层输入 \(X\)、投影出的 \(Q\)、Attention 输出 \(O\) 等），用完后即被后续计算回收覆盖。</li>
+    </ol>
+
+    <h3><span class="sec-id">1.3</span>两类性能瓶颈的严格定义</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Compute-bound（算力受限）</h4>
+        <p>单次从 HBM 搬入权重后，要与<strong>大量输入行</strong>做矩阵乘加。计算耗时远大于显存搬运耗时，Tensor Core 满负荷运行，瓶颈在于芯片峰值算力（TFLOPS）。</p>
+      </div>
+      <div class="card">
+        <h4>Memory-bound（显存带宽受限）</h4>
+        <p>单次从 HBM 搬入整套庞大权重（及 KV Cache）后，仅与<strong>极少输入行</strong>做运算。计算瞬间完成，Tensor Core 大部分时间空转等待 HBM → SRAM 搬运，瓶颈在于显存带宽（GB/s）。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CHAPTER 2 ==================== -->
+  <section id="ch2">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 2</span>
+      <h2>大模型自回归推理：Prefill 与 Decode</h2>
+    </div>
+
+    <h3><span class="sec-id">2.1</span>自回归生成与 KV Cache 的数学由来</h3>
+    <div class="def-box">
+      <span class="box-label">定义 2.1 · Token 与自回归接龙</span>
+      <p><strong>Token</strong> 是大模型处理文本或视觉输入的基本离散单元（如词片段或图像块）。生成式大模型不会一次性输出完整回复，而是以<strong>自回归（Auto-regressive）</strong>方式逐 Token 接龙：每次完整前向计算仅预测“下一个 Token”，生成 \(L\) 个字需要完整执行 \(L\) 遍模型前向。</p>
+    </div>
+
+    <p>在每层的 Attention 算子中，当前 Token 需要回头聚合前面所有历史 Token 的信息，每个历史 Token 贡献两个投影向量：<strong>Key（\(K\)，索引特征）</strong> 与 <strong>Value（\(V\)，内容特征）</strong>。由于因果注意力中历史 Token 的 \(K, V\) 在后续步骤里<strong>恒定不变</strong>，将其缓存于 HBM 中避免重复计算，即构成 <strong>KV Cache</strong>。</p>
+
+    <h3><span class="sec-id">2.2</span>两阶段逐算子数据流转（Prefill vs Decode）</h3>
+    <p>引入 KV Cache 后，一次完整生成任务分裂为物理特征迥异的两个阶段。以下追踪 <strong>1 个 Transformer 层</strong>（设隐藏维度 \(H=4096\)）的三类主力算子（<strong>算子 1：QKV 线性投影 → 算子 2：Attention → 算子 3：输出投影与 MLP</strong>）：</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 840 285" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prefill 与 Decode 逐算子矩阵形状对比">
+        <rect x="0" y="0" width="840" height="285" rx="8" fill="var(--svg-bg)"/>
+
+        <rect x="20" y="18" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
+        <rect x="20" y="18" width="132" height="118" rx="9" fill="var(--indigo-soft)"/>
+        <text x="86" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">Prefill 阶段</text>
+        <text x="86" y="84" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">每请求执行 1 次</text>
+        <text x="86" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="var(--indigo)">Compute-bound</text>
+
+        <rect x="172" y="40" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="261" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 1：QKV 投影</text>
+        <text x="261" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">X[1000,4096] @ W</text>
+        <text x="261" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">K,V 写入 HBM KV Cache</text>
+
+        <line x1="354" y1="77" x2="380" y2="77" stroke="var(--ink-faint)" stroke-width="2"/>
+        <polygon points="380,72 390,77 380,82" fill="var(--ink-faint)"/>
+
+        <rect x="394" y="40" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="491" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 2：Attention</text>
+        <text x="491" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">S=QKᵀ [1000×1000]</text>
+        <text x="491" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">FlashAttention 主战场</text>
+
+        <line x1="592" y1="77" x2="618" y2="77" stroke="var(--ink-faint)" stroke-width="2"/>
+        <polygon points="618,72 628,77 618,82" fill="var(--ink-faint)"/>
+
+        <rect x="632" y="40" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="717" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 3：O 投影 + MLP</text>
+        <text x="717" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">O[1000,4096] @ W</text>
+        <text x="717" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">末层产出第 1 个 Token</text>
+
+        <rect x="20" y="150" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--rose)" stroke-width="1.4"/>
+        <rect x="20" y="150" width="132" height="118" rx="9" fill="var(--rose-soft)"/>
+        <text x="86" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="var(--rose)">Decode 阶段</text>
+        <text x="86" y="216" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">每吐 1 字执行 1 次</text>
+        <text x="86" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="var(--rose)">Memory-bound</text>
+
+        <rect x="172" y="172" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="261" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 1：QKV 投影</text>
+        <text x="261" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">x[1,4096] @ W(全量!)</text>
+        <text x="261" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">k,v 追加至 KV Cache 末尾</text>
+
+        <line x1="354" y1="209" x2="380" y2="209" stroke="var(--ink-faint)" stroke-width="2"/>
+        <polygon points="380,204 390,209 380,214" fill="var(--ink-faint)"/>
+
+        <rect x="394" y="172" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="491" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 2：Attention</text>
+        <text x="491" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">q[1,4096] × K_all[1001]</text>
+        <text x="491" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">查 Block Table 读分页 KV</text>
+
+        <line x1="592" y1="209" x2="618" y2="209" stroke="var(--ink-faint)" stroke-width="2"/>
+        <polygon points="618,204 628,209 618,214" fill="var(--ink-faint)"/>
+
+        <rect x="632" y="172" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="717" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 3：O 投影 + MLP</text>
+        <text x="717" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">o[1,4096] @ W(全量!)</text>
+        <text x="717" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">算力空转等待显存搬运</text>
+      </svg>
+      <div class="diagram-cap">图 2.1：Prefill 与 Decode 走完全相同的算子路径，但激活矩阵行数从 \(N\) 退化为 \(1\)，而权重读取量完全不变</div>
+    </div>
+
+    <ul>
+      <li><strong>Prefill（预填充阶段）</strong>：一次性并行输入全部 Prompt（及视频帧）Token，算出并写入所有输入的 KV Cache，同时产出<strong>第 1 个输出 Token</strong>。决定了首字延迟（TTFT）。</li>
+      <li><strong>Decode（逐字解码阶段）</strong>：从第 1 个输出 Token 起，每步仅输入最新生成的 <strong>1 个 Token</strong>，读取全量模型权重与全部历史 KV Cache，产出下一个 Token 并将其 \(k, v\) 追加至 KV Cache 末尾，直至遇到结束符 <code>&lt;eos&gt;</code>。</li>
+    </ul>
+
+    <h3><span class="sec-id">2.3</span>吞吐提升的本质与传统小模型服务的边界</h3>
+    <div class="key-box">
+      <span class="box-label">核心原理 · 为何总计算量未减少，系统吞吐却能暴涨数十倍？</span>
+      <p>单条 Decode 请求（<code>batch=1</code>）每步必须把全量权重（如 14 GB）经显存总线搬进 SRAM，却只做 1 行向量乘法，Tensor Core 98% 以上时间都在空等。<strong>Batching（批处理）</strong>把 \(B\) 个并发用户的当前 Token 拼成 <code>[B, 4096]</code>，<strong>依然只从 HBM 搬运同一份权重</strong>，却一次算出 \(B\) 个用户的下一个 Token——显存带宽成本被 \(B\) 个请求平摊，总吞吐近似线性放大！</p>
+      <p><em>（注：能直接减少 FLOPs 或读取字节数的两类正交手段为：① <strong>前缀缓存</strong>跳过已算 Prefill；② <strong>低比特量化 FP8/INT4</strong> 直接缩减权重与 KV 体积。）</em></p>
+    </div>
+
+    <p><strong>引擎形态分界</strong>：YOLO / OCR 等传统视觉小模型属于<strong>无状态单步前向 DAG</strong>（输入→前向一次→输出，无跨步动态 KV Cache），因此适合使用 C++ 底层的 <strong>Triton Inference Server</strong>（配合 ONNX/TensorRT 与动态组批）追求极致低延迟；而大模型属于<strong>有状态、变长、多步自回归循环</strong>，必须由 <strong>vLLM / SGLang</strong> 专门接管动态显存池与步级调度。</p>
+  </section>
+
+  <!-- ==================== CHAPTER 3 ==================== -->
+  <section id="ch3">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 3</span>
+      <h2>算子与显存层优化：FlashAttention 与 PagedAttention</h2>
+    </div>
+
+    <p>在 Transformer 各层中，线性层（Linear / MLP）的普通矩阵乘法已被 NVIDIA 官方 <code>cuBLAS</code> 库压榨至接近硬件物理极限；现代推理引擎在算子与显存层的定制优化主战场，高度集中在 <strong>Attention 模块</strong>。</p>
+
+    <h3><span class="sec-id">3.1</span>分块计算的数学前提：矩阵乘法 vs Softmax</h3>
+    <p>由于 SRAM 仅几十 MB，大矩阵必须切块（Tiling）分批装入 SRAM 计算。普通矩阵乘法天然支持切块累加，其严格依据如下：</p>
+
+    <div class="theorem">
+      <span class="thm-title">定理 3.1 · 相容分块矩阵乘法恒等式</span>
+      <p>设 \(A = (a_{ij}) \in \mathbb{R}^{m \times k}\)，\(B = (b_{ij}) \in \mathbb{R}^{k \times n}\)。任取整数 \(p\) 满足 \(1 \le p < k\)，将 \(A\) 按列、\(B\) 按行在位置 \(p\) 处作相容分块：</p>
+      \[
+        A = \begin{bmatrix} A_{\text{左}} & A_{\text{右}} \end{bmatrix}, \quad
+        B = \begin{bmatrix} B_{\text{上}} \\ B_{\text{下}} \end{bmatrix}
+        \quad \Longrightarrow \quad
+        AB = A_{\text{左}} B_{\text{上}} + A_{\text{右}} B_{\text{下}}
+      \]
+      <p><strong>证明</strong>：先验同型性——\(A_{\text{左}}B_{\text{上}} \in \mathbb{R}^{m\times p}\cdot\mathbb{R}^{p\times n} = \mathbb{R}^{m\times n}\)，\(A_{\text{右}}B_{\text{下}} \in \mathbb{R}^{m\times(k-p)}\cdot\mathbb{R}^{(k-p)\times n} = \mathbb{R}^{m\times n}\)，故等式两端同为 \(m \times n\) 阶矩阵。对任意 \(1 \le i \le m,\ 1 \le j \le n\)：</p>
+      \[
+        \begin{aligned}
+        (AB)_{ij} &= \sum_{r=1}^{k} a_{ir} b_{rj}
+                   = \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{r=p+1}^{k} a_{ir} b_{rj} && \text{（实数加法结合律）} \\
+                  &= \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{s=1}^{k-p} a_{i,\, p+s}\, b_{p+s,\, j} && \text{（令 } s = r - p \text{）} \\
+                  &= \sum_{r=1}^{p} (A_{\text{左}})_{ir}(B_{\text{上}})_{rj} + \sum_{s=1}^{k-p} (A_{\text{右}})_{is}(B_{\text{下}})_{sj} && \text{（代入子块元素定义）} \\
+                  &= (A_{\text{左}} B_{\text{上}})_{ij} + (A_{\text{右}} B_{\text{下}})_{ij}
+                   = (A_{\text{左}} B_{\text{上}} + A_{\text{右}} B_{\text{下}})_{ij}. && \blacksquare
+        \end{aligned}
+      \]
+      <p><strong>推论（\(T\) 块划分）</strong>：对任意满足 \(k = \sum_{t=1}^{T} k_t\) 的相容列行划分，恒有 \(AB = \sum_{t=1}^{T} A^{(t)} B^{(t)}\)。<strong>工程含义</strong>：计算左块时完全无需知道右块内容，也无需回头修正旧结果，直接 <code>+=</code> 累加即可。该定理既是单卡 SRAM 分块的基础，也是第 6 章张量并行（TP）的数学基石。</p>
+    </div>
+
+    <p>然而 Attention 的核心公式包含非线性算子 <strong>Softmax</strong>：\(\mathrm{softmax}(s_i) = \frac{e^{s_i - m}}{\sum_{j=1}^N e^{s_j - m}}\)（其中 \(m = \max_j s_j\) 用于防止数值溢出）。每个元素的分母强耦合了整行所有得分，因此<strong>不能简单拆块算完再直接相加</strong>。</p>
+
+    <h3><span class="sec-id">3.2</span>FlashAttention：Online Softmax 与算子融合</h3>
+    <p>标准 Attention 在 Prefill 阶段（设序列长 \(N=3000\)）由 3 个独立 CUDA Kernel 顺序执行：① 算 \(S = QK^T\)（\(3000\times 3000\)）写回 HBM；② 读回 \(S\) 算 \(P=\mathrm{softmax}(S)\) 再写回 HBM；③ 读回 \(P, V\) 算 \(O=PV\) 写回 HBM。巨大的 \(N\times N\) 中间矩阵带来 \(O(N^2)\) 级别的 HBM 往返读写与显存峰值。</p>
+
+    <p><strong>FlashAttention</strong> 通过 <strong>Tiling（分块）+ Kernel Fusion（3 合 1 算子融合）+ Online Softmax（增量基准修正）</strong>，让 \(Q, K, V\) 的小块在 SRAM 内部一次性算完局部注意力并就地丢弃 \(S_{ij}, P_{ij}\)，<strong>使 \(N\times N\) 中间矩阵 0 次写入 HBM</strong>，HBM 读写降至 \(O(N)\)。</p>
+
+    <div class="theorem">
+      <span class="thm-title">原理验证 · Online Softmax 增量修正为何与整块计算严格恒等</span>
+      <p>设某行完整相关性得分为 \(s = [2, 4, 1, 6]\)，对应值向量 \(v_1, v_2, v_3, v_4\)，拆为<strong>块 1 <code>[2, 4]</code></strong> 与<strong>块 2 <code>[1, 6]</code></strong> 依次送入 SRAM：</p>
+      <p><strong>1. 处理块 1</strong>：局部最大值 \(m_1 = 4\)，局部分母 \(l_1 = e^{2-4} + e^{4-4}\)，局部输出 \(o_1 = \frac{e^{2-4}v_1 + e^{4-4}v_2}{l_1}\)。SRAM 仅保留极小的三元组 \((m_1, l_1, o_1)\)，原始得分 <code>[2, 4]</code> 立即丢弃。</p>
+      <p><strong>2. 处理块 2 并乘指数修正因子 \(e^{m_1 - m_{\text{new}}} = e^{4-6}\)</strong>：更新全局最大值 \(m_{\text{new}} = \max(4, 6) = 6\)，将块 1 遗留的旧分母与旧分子统一乘以 \(e^{4-6}\)，无损对齐到减 6 基准：</p>
+      \[
+        l_{\text{new}} = l_1 \cdot e^{4-6} + \left(e^{1-6} + e^{6-6}\right)
+                       = \left(e^{2-6} + e^{4-6}\right) + \left(e^{1-6} + e^{6-6}\right)
+      \]
+      \[
+        o_{\text{new}} = \frac{(l_1 o_1)\cdot e^{4-6} + \left(e^{1-6}v_3 + e^{6-6}v_4\right)}{l_{\text{new}}}
+                       = \frac{e^{2-6}v_1 + e^{4-6}v_2 + e^{1-6}v_3 + e^{6-6}v_4}{e^{2-6} + e^{4-6} + e^{1-6} + e^{6-6}}
+      \]
+      <p>结果与一次性看全所有 \(N\) 个数在数学上严格恒等，可无限滚雪球推广至任意块数。</p>
+    </div>
+
+    <div class="pitfall">
+      <span class="box-label">核心易错辨析 · FlashAttention 的主战场</span>
+      <p><strong>FlashAttention 的核心收益主要在 Prefill 阶段（与训练阶段），而非 Decode 阶段！</strong>原因在于矩阵维度：Prefill 中 \(QK^T\) 是巨大的 <strong>\(N \times N\)</strong>（如 \(3000\times 3000\)），消除其 HBM 落盘收益巨大；而 Decode 中 \(q\) 仅为 <code>[1, d]</code>，\(qK^T\) 仅为 <strong>\(1 \times N\)</strong>（几 KB），原本即可常驻 SRAM，不存在 \(N\times N\) 爆炸。</p>
+    </div>
+
+    <h3><span class="sec-id">3.3</span>PagedAttention：HBM 分页 KV Cache 管理</h3>
+    <p>第 2.3 节已指出：提升 Decode 吞吐的关键是尽可能扩大并发 Batch Size，而制约 Batch Size 的核心瓶颈是 <strong>HBM 能否同时装下所有并发请求的 KV Cache</strong>。由于每条请求的最终输出长度在开始时未知，传统框架按最大长度（如 8192 Token）提前分配物理连续的 HBM 显存，造成 60% 以上的内部碎片浪费。</p>
+
+    <div class="def-box">
+      <span class="box-label">机制 3.1 · PagedAttention 的三步实现</span>
+      <ol>
+        <li><strong>HBM 空间分页</strong>：将 HBM 中预留给 KV Cache 的显存划分为固定大小的物理块（<strong>Physical KV Blocks</strong>，例如每块固定存 16 个 Token 的 \(K, V\)）。</li>
+        <li><strong>按需动态领块与块表（Block Table）</strong>：每条请求维护一张映射表（逻辑块号 → 非连续物理块号）。Prefill 按输入长度领取刚好够用的块数；Decode 每步在算子 1 末尾追加 \(k, v\)，仅当当前末块写满 16 Token 时才向空闲池申请新块；请求结束立刻归还所有物理块。</li>
+        <li><strong>非连续读取 CUDA Kernel</strong>：算子 2（Attention）使用定制的 PagedAttention Kernel，在 Decode 读取历史 KV Cache 时，按 Block Table 从 HBM 各个分散物理块直接搬入 SRAM 完成计算。</li>
+      </ol>
+    </div>
+    <p><strong>核心收益</strong>：单条请求的计算量并未改变，但 HBM 碎片率降至 <strong>4% 以下</strong>，同卡并发容量（Batch Size）成倍扩大，从而充分释放第 2.3 节 Batching 的吞吐红利。</p>
+  </section>
+
+  <!-- ==================== CHAPTER 4 ==================== -->
+  <section id="ch4">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 4</span>
+      <h2>调度与执行流水线优化</h2>
+    </div>
+
+    <h3><span class="sec-id">4.1</span>从 Static Batching 到 Continuous Batching</h3>
+    <p>在每一步前向计算（1 个 Iteration）中，多个并发请求的激活向量被拼接为一个输入矩阵 \(X\) 共同乘以权重 \(W\)：</p>
+    <ul>
+      <li><strong>Static Batching（静态批处理）</strong>：凑齐一批请求（如 4 条）打包运行。即便第 1 条在第 10 步就吐出结束符，槽位也无法立刻补入新请求，必须干等最长那条跑完第 500 步才整批释放。</li>
+      <li><strong>Continuous Batching（迭代级连续批处理）</strong>：调度粒度细化到<strong>每生成 1 个 Token（每 1 个前向 Iteration）</strong>。每步结束后，调度器立刻剔除已完成的请求并释放其 KV Block，同时只要 HBM 还有余量，立即从等待队列塞入新请求重组下一步矩阵 \(X\)，GPU 持续满载。</li>
+    </ul>
+
+    <h3><span class="sec-id">4.2</span>Chunked Prefill：时间切片与混批执行</h3>
+    <p>在 Continuous Batching 下，若某一步突然塞入一条 3,000 Token 的长输入请求 \(E\) 做 Prefill，直接拼进当前 Batch 会使输入矩阵 \(X\) 从 <code>[3, 4096]</code> 骤增至 <code>[3003, 4096]</code>，单步耗时飙升（如 500 ms），导致正在 Decode 的老用户明显卡顿。</p>
+    <p><strong>Chunked Prefill（分块预填充）</strong>的解法是为单次前向设定<strong>总行数预算上限</strong>（例如 512 行）：将 \(E\) 的 3,000 行输入拆成 6 个时间步，每步只取 <code>B,C,D(各1行) + E的509行</code> 拼成 <code>[512, 4096]</code> 送进 GPU；待 6 步算完存满 \(E\) 的全部输入 KV Cache 后，\(E\) 吐出第 1 个字并转入 Decode。</p>
+    <p><strong>底层为何允许 Prefill 与 Decode 拼在同一矩阵混算？</strong>因为算子 1（QKV 投影）和算子 3（MLP）本质是<strong>逐行完全独立的矩阵乘</strong>，拼成 <code>[512, 4096] @ W</code> 一次乘完反而顺带摊薄了 Decode 的权重读取；只有算子 2（Attention）按请求 ID 隔离读取各自的 KV Cache。</p>
+
+    <div class="pitfall">
+      <span class="box-label">核心易错辨析 · PagedAttention（切空间）vs Chunked Prefill（切时间）</span>
+      <p>二者虽都在“切块”，但维度完全正交：<strong>PagedAttention 切的是【空间】</strong>（HBM 显存怎么分页存，解决显存碎片）；<strong>Chunked Prefill 切的是【时间】</strong>（长输入分几个前向步算，防止卡顿老用户）。</p>
+      <p><strong>反证法验证</strong>：若只开 PagedAttention 而关掉 Chunked Prefill，3,000 Token 的 KV 虽被无碎片切块存进 HBM，但计算时仍会在同 1 步把 3,000 行塞进 GPU 耗时 500 ms，老用户照样卡顿！工程上二者紧密配合：Chunked Prefill 每步算完 512 行，产出的 KV 立即交由 PagedAttention 领取 32 个物理块追加进 Block Table。</p>
+    </div>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 840 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PagedAttention 切空间 与 Chunked Prefill 切时间 对比">
+        <rect x="0" y="0" width="840" height="248" rx="8" fill="var(--svg-bg)"/>
+
+        <rect x="18" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.5"/>
+        <text x="214" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">PagedAttention = 切【空间】（HBM 显存）</text>
+        <text x="214" y="63" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">解决 KV Cache 预分配碎片，扩大并发容量</text>
+
+        <rect x="36" y="80" width="144" height="128" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="108" y="101" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Block Table</text>
+        <text x="108" y="124" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块0 → 物理#5</text>
+        <text x="108" y="146" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块1 → 物理#88</text>
+        <text x="108" y="168" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块2 → 物理#12</text>
+        <text x="108" y="192" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">写满 16 Token 再领新块</text>
+
+        <line x1="184" y1="144" x2="216" y2="144" stroke="var(--indigo)" stroke-width="2"/>
+        <polygon points="216,139 226,144 216,149" fill="var(--indigo)"/>
+
+        <rect x="230" y="80" width="162" height="128" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <text x="311" y="101" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">HBM 物理块池</text>
+        <rect x="244" y="112" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="264" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#5</text>
+        <rect x="291" y="112" width="40" height="24" rx="4" fill="var(--panel)" stroke="var(--rule)"/><text x="311" y="128" text-anchor="middle" font-size="10.5" fill="var(--ink-faint)">空</text>
+        <rect x="338" y="112" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="358" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#12</text>
+        <rect x="244" y="144" width="40" height="24" rx="4" fill="var(--teal)"/><text x="264" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
+        <rect x="291" y="144" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="311" y="160" text-anchor="middle" font-size="10.5" fill="#fff">#88</text>
+        <rect x="338" y="144" width="40" height="24" rx="4" fill="var(--teal)"/><text x="358" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
+        <text x="311" y="192" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">无需连续，碎片 &lt; 4%</text>
+
+        <rect x="430" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.5"/>
+        <text x="626" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="var(--teal)">Chunked Prefill = 切【时间】（计算步）</text>
+        <text x="626" y="63" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">限制单步输入矩阵总行数（如 512），平滑延迟</text>
+
+        <rect x="448" y="82" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="462" y="103" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">Step 1:</text>
+        <rect x="524" y="88" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <text x="563" y="103" text-anchor="middle" font-size="10.5" fill="var(--rose)">B,C,D (3行)</text>
+        <rect x="610" y="88" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <text x="701" y="103" text-anchor="middle" font-size="10.5" fill="var(--teal)">新请求 E 第 1~509 行</text>
+
+        <rect x="448" y="124" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="462" y="145" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">Step 2:</text>
+        <rect x="524" y="130" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <text x="563" y="145" text-anchor="middle" font-size="10.5" fill="var(--rose)">B,C,D (3行)</text>
+        <rect x="610" y="130" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <text x="701" y="145" text-anchor="middle" font-size="10.5" fill="var(--teal)">新请求 E 第 510~1018 行</text>
+
+        <rect x="448" y="166" width="356" height="42" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <text x="626" y="184" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--green)">为何能混拼进同一矩阵 [512, 4096] 计算？</text>
+        <text x="626" y="201" text-anchor="middle" font-size="11" fill="var(--ink-soft)">算子 1 / 算子 3 逐行独立；算子 2 按请求 ID 隔离读 KV</text>
+      </svg>
+      <div class="diagram-cap">图 4.1：空间切片（PagedAttention）与时间切片（Chunked Prefill）的职责边界与协同</div>
+    </div>
+
+    <h3><span class="sec-id">4.3</span>Zero-Overhead 异步重叠调度</h3>
+    <p>在 8B 或 MoE A3B 等单步前向仅需 ~5 ms 的高速模型上，传统同步调度会暴露出明显的 <strong>CPU 调度气泡</strong>：第 \(t\) 步 GPU 算完后，CPU 必须同步把新生成的 Token ID 从 GPU 拷回主机内存判断是否结束，再花 1~2 ms 执行 Python 调度逻辑——这段时间 GPU 完全空转。</p>
+
+    <div class="key-box">
+      <span class="box-label">核心机制 · 异步并发提前调度 + Future Token 占位符</span>
+      <p><strong>Zero-Overhead Overlap</strong>（SGLang 代表特性，vLLM V1 亦已跟进）让 <strong>CPU 与 GPU 异步并发重叠</strong>：GPU 正在执行第 \(t\) 步 CUDA Kernel 的同时，CPU 乐观假设当前所有请求均未结束，提前完成第 \(t+1\) 步的调度与 Kernel 发射。</p>
+      <p>由于此时 CPU 尚不知道第 \(t\) 步的真实输出 Token ID，它向第 \(t+1\) 步 Kernel 传入一个 <strong>Future Token 占位符</strong>（指向 HBM 中第 \(t\) 步即将写出的固定缓冲区地址）。GPU 无缝进入第 \(t+1\) 步后直接从 HBM 间接寻址取出刚刚算出的真实 Token ID，<strong>彻底消除 GPU 等待 CPU 调度的空窗时间</strong>（若某请求实际上已结束，仅丢弃多算的 1 个废词并在第 \(t+2\) 步释放即可）。</p>
+    </div>
+  </section>
+
+  <!-- ==================== CHAPTER 5 ==================== -->
+  <section id="ch5">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 5</span>
+      <h2>缓存与解码算法：vLLM vs SGLang 核心底层对比</h2>
+    </div>
+
+    <h3><span class="sec-id">5.1</span>前缀缓存复用的数学前提</h3>
+    <p>因果注意力中，第 \(k\) 个 Token 算出的 \(K, V\) 仅依赖其左侧前缀 <code>[1 .. k-1]</code>。因此，<strong>只要两个请求从第 1 个 Token 起完全一致，该公共前缀对应的 KV Cache 在数学上严格相等</strong>，可直接复用并跳过 Prefill 计算，同时在 HBM 中共享同一份物理 KV 空间。</p>
+
+    <h3><span class="sec-id">5.2</span>链式块哈希（vLLM APC）vs 基数树（SGLang RadixAttention）</h3>
+    <p>以块大小 4 为例，设先后到来<strong>请求 A <code>[10,20,30,40,50,60,70]</code></strong> 与<strong>请求 B <code>[10,20,30,40,50,99,88]</code></strong>（前 5 个 Token 相同）：</p>
+    <ul>
+      <li><strong>vLLM APC（Automatic Prefix Caching，链式块哈希）</strong>：以固定 Block（如 16 Token，此处示意为 4）为单位计算链式哈希 <code>H_i = hash(H_{i-1}, block_i)</code>（必须带上前面块的哈希以保证前缀一致）。请求 B 的 <code>Block 0</code> 命中，但第 5 个 Token <code>50</code> 因落入未对齐的 <code>Block 1</code> 中而被整块判为未命中，仍需重算。</li>
+      <li><strong>SGLang RadixAttention（基数树）</strong>：以 Token 粒度编址 HBM KV 槽位，每个树节点维护 <code>(key, kv_indices, lock_ref, last_access_time)</code> 四个核心字段。请求结束不销毁 KV，仅将 <code>lock_ref</code> 减为 0。当请求 B 在第 5 个 Token 后分叉时，原地将节点劈裂为公共父节点 <code>[10..50]</code> 与两个子节点，<strong>实现精确到单 Token 的前缀复用</strong>。</li>
+    </ul>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="vLLM 链式哈希块 与 SGLang Radix Tree 劈裂对比">
+        <rect x="0" y="0" width="840" height="230" rx="8" fill="var(--svg-bg)"/>
+
+        <rect x="18" y="18" width="388" height="194" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
+        <text x="212" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--indigo)">vLLM APC：固定块链式哈希（整块对齐）</text>
+
+        <rect x="36" y="62" width="164" height="54" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <text x="118" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--green)">Block 0 [10,20,30,40]</text>
+        <text x="118" y="102" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">H0 = hash(None, blk0) ✓</text>
+
+        <line x1="204" y1="89" x2="224" y2="89" stroke="var(--ink-faint)" stroke-width="2"/>
+        <polygon points="224,84 232,89 224,94" fill="var(--ink-faint)"/>
+
+        <rect x="234" y="62" width="156" height="54" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <text x="312" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">Block 1 [50,99,88,_]</text>
+        <text x="312" y="102" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">H1 ≠ hash(H0, A) ✗</text>
+
+        <rect x="36" y="132" width="354" height="64" rx="6" fill="var(--code-bg)"/>
+        <text x="50" y="153" font-size="11.5" fill="var(--ink)">• Block 0 完整命中，跳过前 4 个 Token 的 Prefill；</text>
+        <text x="50" y="173" font-size="11.5" fill="var(--rose)">• 第 5 个 Token [50] 因卡在块内被整块判未命中；</text>
+        <text x="50" y="190" font-size="10.5" fill="var(--ink-soft)">（链式哈希确保前缀完整一致，杜绝中间片段误命中）</text>
+
+        <rect x="424" y="18" width="398" height="194" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <text x="623" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--teal)">SGLang Radix Tree：Token 粒度原地劈裂</text>
+
+        <rect x="526" y="58" width="194" height="44" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <text x="623" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--green)">共享父节点 [10,20,30,40,50]</text>
+        <text x="623" y="94" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">前 5 个全部命中! lock_ref=1</text>
+
+        <line x1="580" y1="102" x2="520" y2="128" stroke="var(--teal)" stroke-width="1.8"/>
+        <line x1="666" y1="102" x2="724" y2="128" stroke="var(--teal)" stroke-width="1.8"/>
+
+        <rect x="444" y="128" width="152" height="42" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <text x="520" y="146" text-anchor="middle" font-size="11.5" fill="var(--ink)">左子 A: [60, 70]</text>
+        <text x="520" y="162" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">lock_ref=0 (LRU可淘汰)</text>
+
+        <rect x="646" y="128" width="156" height="42" rx="6" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <text x="724" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">右子 B: [99, 88]</text>
+        <text x="724" y="162" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">lock_ref=1 (运行中锁定)</text>
+
+        <text x="623" y="195" text-anchor="middle" font-size="11" fill="var(--ink-soft)">+ LPM 调度：队列按最长匹配前缀排序，减少缓存颠簸</text>
+      </svg>
+      <div class="diagram-cap">图 5.1：vLLM 链式哈希块与 SGLang Radix Tree 节点劈裂数据结构对比</div>
+    </div>
+
+    <div class="takeaway">
+      <span class="box-label">Radix Tree 的三大核心支柱</span>
+      <ol>
+        <li><strong>Token 粒度前缀复用</strong>：节点按实际分叉位置原地劈裂，不受固定块边界限制；</li>
+        <li><strong>闲置叶子 LRU 淘汰</strong>：HBM 满时，将所有 <code>lock_ref == 0</code> 的闲置叶子按 <code>last_access_time</code> 建最小堆，优先删除最久未用的叶子释放 HBM 槽位；</li>
+        <li><strong>最长前缀优先调度（LPM）</strong>：等待队列不按死板 FIFO，而是优先把命中同一树分支的请求聚在一起连续跑完，防止中间插入异类请求把热缓存挤出 HBM。</li>
+      </ol>
+    </div>
+
+    <h3><span class="sec-id">5.3</span>JSON 结构化约束解码与 Jump-Forward</h3>
+    <p>强制模型输出合法 JSON（例如 <code>{"tier": "high", "score": 85}</code>）时，底层是在采样前对长度为词表大小（约 152,000）的 <code>logits</code> 施加布尔<strong>位掩码（Bitmask）</strong>，把所有违反语法的 Token 概率置为 0。工程加速依赖两步：</p>
+    <ol>
+      <li><strong>预编译有限状态机（FSM / xgrammar）</strong>：离线将 JSON Schema 编译成状态转移图并缓存各状态的压缩 Bitmask，消除每步 CPU 正则扫描瓶颈。</li>
+      <li><strong>Jump-Forward（跳跃前推）</strong>：当状态机走到<strong>无分叉单行道</strong>（如刚生成 <code>"high"</code> 后，语法唯一确定接下来的固定键名与标点必为 <code>", "score": </code> 共 5 个 Token）时，跳过 5 步逐字 Decode（省去 5 次全量权重搬运），由 CPU 直接拼好这 5 个 Token，<strong>合并为 1 次极小规模 Prefill（只搬 1 次权重）</strong> 算完 KV Cache 后直达下一个决策分支点。</li>
+    </ol>
+
+    <h3><span class="sec-id">5.4</span>SGLang vs vLLM 核心机制与选型对照</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:20%">对比维度</th>
+          <th style="width:40%">vLLM</th>
+          <th style="width:40%">SGLang</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>核心设计基因</strong></td>
+          <td>通用、稳健、生态最广的大模型基础设施</td>
+          <td>围绕前缀复用、零开销调度与结构化控制流极致压榨吞吐</td>
+        </tr>
+        <tr>
+          <td><strong>三大核心机制</strong></td>
+          <td>PagedAttention + Continuous Batching + 链式块哈希（APC）</td>
+          <td><strong>Radix Tree</strong> + <strong>CPU 异步提前调度（Future Token 占位符）</strong> + <strong>JSON Jump-Forward</strong></td>
+        </tr>
+        <tr>
+          <td><strong>任务与生态广度</strong></td>
+          <td>支持 200+ 模型、新模型 Day-0 支持、多 LoRA、非 NVIDIA 硬件，<strong>且支持 <code>pooling/embed</code> 向量任务</strong></td>
+          <td>主流旗舰大模型（Qwen / DeepSeek）与 RL Rollout、Agent 多轮复用、前端 DSL 控制流表现极强</td>
+        </tr>
+        <tr>
+          <td><strong>最佳实践提醒</strong></td>
+          <td>团队已有现成 vLLM 封装、或短前缀独立高并发、或跑 Embedding 向量时优先</td>
+          <td>固定长 System Prompt 批量打标、多轮 Agent、强约束 JSON 高并发时优先；<em>批量多模态打标务必把固定文本 Prompt 放在视频之前，才能命中前缀缓存</em></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ==================== CHAPTER 6 ==================== -->
+  <section id="ch6">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 6</span>
+      <h2>多卡分布式推理并行：DP、TP、EP 与 PP</h2>
+    </div>
+
+    <p>多卡并行的核心问题是：<strong>模型权重如何在多张 GPU 的 HBM 中分布，以及激活值在何时进行卡间同步。</strong></p>
+
+    <h3><span class="sec-id">6.1</span>数据并行（DP）</h3>
+    <p>模型权重<strong>完全不切分</strong>，每张卡各自存放一份完整模型副本（等价于 Ray Serve 中配置 <code>num_replicas=N</code>），分别处理不同请求。推理阶段<strong>零跨卡通信</strong>，总吞吐随卡数线性翻倍；但它无法装下超过单卡 HBM 的大模型，也不加快单条请求的生成速度。<strong>工程铁律：只要单卡装得下模型与足够 KV Cache、且单条延迟达标，优先用 DP。</strong></p>
+
+    <h3><span class="sec-id">6.2</span>张量并行（TP）：列并行与行并行的成对切分</h3>
+    <p>当单卡装不下模型，或需要降低单条 Decode 延迟（每卡只从自己 HBM 读 \(1/N\) 权重）时，采用<strong>张量并行（Tensor Parallelism）</strong>。以 2 卡（GPU 0、GPU 1）执行两层 MLP \(Y = \sigma(X W_1) W_2\) 为例：</p>
+    <ol>
+      <li><strong>前半段（列并行 Column Parallel）</strong>：将 \(W_1\) 按列切为 \([W_{1,\text{左}}, W_{1,\text{右}}]\) 分放两卡；两卡输入同一份完整 \(X\)，因激活函数 \(\sigma\) 逐元素独立，两卡<strong>零通信</strong>分别算出 \(H_{\text{左}} = \sigma(XW_{1,\text{左}})\) 与 \(H_{\text{右}} = \sigma(XW_{1,\text{右}})\)。</li>
+      <li><strong>后半段（行并行 Row Parallel）</strong>：将 \(W_2\) 按行切为 \(\begin{bmatrix}W_{2,\text{上}}\\W_{2,\text{下}}\end{bmatrix}\) 分放两卡，直接套用<strong>定理 3.1（分块矩阵恒等式）</strong>：
+        \[
+          Y = \begin{bmatrix} H_{\text{左}} & H_{\text{右}} \end{bmatrix} \begin{bmatrix} W_{2,\text{上}} \\ W_{2,\text{下}} \end{bmatrix}
+            = \underbrace{H_{\text{左}} W_{2,\text{上}}}_{\text{GPU 0 算出 } Y_0} + \underbrace{H_{\text{右}} W_{2,\text{下}}}_{\text{GPU 1 算出 } Y_1}
+        \]
+        末尾做 <strong>1 次 <code>All-Reduce</code>（跨卡求和）</strong>，两张卡均得到完整输出 \(Y = Y_0 + Y_1\)。
+      </li>
+    </ol>
+
+    <div class="pitfall">
+      <span class="box-label">核心易错辨析 · TP 切分的范围与手法</span>
+      <p><strong>TP 不只对 Attention 做列并行！</strong>在每个 Transformer 层中，<strong>Attention 与 MLP 两大模块全都要切</strong>，且二者内部均采用<strong>“前半段列并行 + 后半段行并行 + 1 次 All-Reduce”成对配合</strong>（Attention 前半段 \(W_Q, W_K, W_V\) 按注意力头列切、后半段输出投影 \(W_O\) 按行切）。成对切分使中间激活无需跨卡拼接，将每层通信压到仅 2 次 <code>All-Reduce</code>。</p>
+    </div>
+
+    <h3><span class="sec-id">6.3</span>专家并行（EP）：MoE 模型的整块专家分摊</h3>
+    <p>在 MoE（混合专家）模型（如 <code>Qwen4-35B-A3B</code>，每层含 256 个小专家、每 Token 经 Router 选 Top-8 激活）中，单个专家的权重矩阵本就瘦小。若强行用高 TP 把小专家再劈成多份，矩阵过窄会吃不满 Tensor Core 算力。</p>
+    <p><strong>专家并行（Expert Parallelism）</strong>的原则是：<span class="hl">绝不切碎单个专家矩阵，而是按编号把每个完整专家只放在 1 张卡上</span>（例如 GPU 0 存完整 \(E_0 \sim E_{127}\)，GPU 1 存完整 \(E_{128} \sim E_{255}\)）。通常配合 Attention 层的 <strong>DP（数据并行，各自只存一半请求的 KV Cache，大幅省显存）</strong>，在 MoE 层执行三步：</p>
+    <ol>
+      <li><strong>Dispatch（<code>All-to-All</code> 分发）</strong>：按 Router 路由结果，将需要远端专家的 Token 激活向量发往对应 GPU；</li>
+      <li><strong>本地完整计算</strong>：每张卡用未切碎的完整专家矩阵高效批算发到本卡的全部 Token；</li>
+      <li><strong>Combine（<code>All-to-All</code> 回收）</strong>：将结果传回原 GPU 按 Router 权重加权求和。</li>
+    </ol>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TP 张量并行 与 EP 专家并行 架构图">
+        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"/>
+
+        <rect x="18" y="18" width="390" height="208" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
+        <text x="213" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--indigo)">TP=2（张量并行：层内列切 + 行切）</text>
+
+        <rect x="38" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <text x="118" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">GPU 0</text>
+        <text x="118" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">前一半 Head / W1左</text>
+        <text x="118" y="118" text-anchor="middle" font-size="11" fill="var(--ink)">W_O上 / W2上</text>
+        <text x="118" y="140" text-anchor="middle" font-size="11" font-family="JetBrains Mono,monospace" fill="var(--indigo)">产出局部和 Y0</text>
+
+        <rect x="228" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <text x="308" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">GPU 1</text>
+        <text x="308" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">后一半 Head / W1右</text>
+        <text x="308" y="118" text-anchor="middle" font-size="11" fill="var(--ink)">W_O下 / W2下</text>
+        <text x="308" y="140" text-anchor="middle" font-size="11" font-family="JetBrains Mono,monospace" fill="var(--indigo)">产出局部和 Y1</text>
+
+        <rect x="88" y="170" width="250" height="38" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <text x="213" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">All-Reduce 跨卡求和：Y = Y0 + Y1</text>
+
+        <rect x="430" y="18" width="392" height="208" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <text x="626" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--teal)">EP=2（MoE 专家并行：完整专家放单卡）</text>
+
+        <rect x="450" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <text x="530" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal)">GPU 0</text>
+        <text x="530" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">完整专家 E0 ~ E127</text>
+        <text x="530" y="118" text-anchor="middle" font-size="11" fill="var(--ink-soft)">（矩阵完整不切碎）</text>
+        <text x="530" y="140" text-anchor="middle" font-size="11" fill="var(--teal)">Attention 跑 DP 省 KV</text>
+
+        <rect x="642" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <text x="722" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal)">GPU 1</text>
+        <text x="722" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">完整专家 E128 ~ E255</text>
+        <text x="722" y="118" text-anchor="middle" font-size="11" fill="var(--ink-soft)">（矩阵完整不切碎）</text>
+        <text x="722" y="140" text-anchor="middle" font-size="11" fill="var(--teal)">Attention 跑 DP 省 KV</text>
+
+        <rect x="476" y="170" width="300" height="38" rx="6" fill="var(--amber-soft)" stroke="var(--amber)"/>
+        <text x="626" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--amber)">All-to-All：按 Router 路由发 Token / 收结果</text>
+      </svg>
+      <div class="diagram-cap">图 6.1：TP（层内切矩阵 + All-Reduce）与 EP（完整专家放单卡 + All-to-All）的多卡分布对比</div>
+    </div>
+
+    <h3><span class="sec-id">6.4</span>流水线并行（PP）与四种策略总对照</h3>
+    <p><strong>流水线并行（Pipeline Parallelism）</strong>按网络层号横切模型（例如第 0~15 层放 GPU 0，第 16~31 层放 GPU 1），相邻卡之间只需传递 1 次边界激活值，通信极低但因顺序执行不降低单条请求延迟，常用于跨机部署超大模型。</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:14%">策略</th>
+          <th style="width:28%">权重分布方式</th>
+          <th style="width:20%">卡间通信</th>
+          <th>核心优势与适用场景</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>DP</strong></td>
+          <td>不切分，每卡完整副本</td>
+          <td>推理 <strong>0 通信</strong></td>
+          <td>总吞吐线性翻倍；单卡装得下时默认最优先。</td>
+        </tr>
+        <tr>
+          <td><strong>TP</strong></td>
+          <td>层内列切 + 行切（Attention &amp; MLP）</td>
+          <td>每层 2 次 <code>All-Reduce</code></td>
+          <td>打破单卡显存上限 + <strong>降低单条 Decode 延迟</strong>（低并发体验优）。</td>
+        </tr>
+        <tr>
+          <td><strong>EP</strong></td>
+          <td>MoE 完整专家按编号分放单卡</td>
+          <td>每层 2 次 <code>All-to-All</code></td>
+          <td>专家矩阵完整算力稳 + 配合 DP 省 KV；适合 MoE 高并发大吞吐。</td>
+        </tr>
+        <tr>
+          <td><strong>PP</strong></td>
+          <td>按层号横切到多卡</td>
+          <td>相邻卡点对点传激活</td>
+          <td>对互联带宽要求最低，适合多机跨节点超大模型。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ==================== CHAPTER 7 ==================== -->
+  <section id="ch7">
+    <div class="chap-head">
+      <span class="chap-num">CHAPTER 7</span>
+      <h2>全书体系总览与工程落地映射</h2>
+    </div>
+
+    <h3><span class="sec-id">7.1</span>四维推理优化全景总表</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:21%">优化维度</th>
+          <th style="width:24%">对应的物理瓶颈</th>
+          <th>核心技术与底层机制</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 算子与显存层</strong><br><span class="pill">主战场：Attention</span></td>
+          <td>HBM ↔ SRAM 带宽慢 &amp; HBM 显存碎片</td>
+          <td>• <strong>FlashAttention</strong>：Online Softmax + SRAM 算子融合，消灭 Prefill 的 \(N\times N\) 落盘<br>• <strong>PagedAttention</strong>：HBM 分页 Block + Block Table 非连续读取，扩大并发 Batch Size</td>
+        </tr>
+        <tr>
+          <td><strong>2. 调度与流水线层</strong></td>
+          <td>Batch 尾部空等、长短混跑卡顿、CPU 气泡</td>
+          <td>• <strong>Continuous Batching</strong>：步级动态增删输入矩阵 \(X\) 的行<br>• <strong>Chunked Prefill</strong>：限制单步矩阵行数上限（切时间），与 Decode 混跑<br>• <strong>Zero-Overhead</strong>：CPU 异步提前调度 + Future Token 占位符间接寻址</td>
+        </tr>
+        <tr>
+          <td><strong>3. 缓存与解码算法层</strong></td>
+          <td>重复前缀白算 Prefill、固定 JSON 骨架白跑 Decode</td>
+          <td>• <strong>Prefix Caching</strong>：vLLM 链式块哈希 vs SGLang Radix Tree（Token 粒度 + LRU + LPM）<br>• <strong>Jump-Forward</strong>：压缩有限状态机把固定 JSON 键名合并为一次小 Prefill</td>
+        </tr>
+        <tr>
+          <td><strong>4. 多卡拆分层</strong></td>
+          <td>单卡 HBM 容量与带宽物理上限</td>
+          <td>• <strong>TP</strong>：层内列切 + 行切 + <code>All-Reduce</code><br>• <strong>EP</strong>：MoE 完整专家放单卡 + <code>All-to-All</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3><span class="sec-id">7.2</span>工业界常见三类推理服务选型</h3>
+    <ul>
+      <li><strong>标准大模型生成 / 多模态对话 / Embedding 服务</strong> → <strong>vLLM / SGLang</strong>（在 Ray Serve 架构中对应 <code>VLLMServiceDeployment</code>）。</li>
+      <li><strong>需要自定义前向 Hook 的研究/特征提取服务</strong>（例如提取 <code>Qwen2.5-VL</code> 倒数第 8 层隐层向量）→ <strong>原生 PyTorch 常驻服务</strong>（对应 <code>PyTorchEngineDeployment</code> + <code>asyncio.to_thread</code> + Ray Serve / FastAPI 管卡与并发），因标准生成 API 不会返回中间解码器层的 Hidden States。</li>
+      <li><strong>非生成式传统小模型（YOLO / OCR / ONNX）</strong> → <strong>Triton Inference Server</strong>（对应 <code>TritonServerDeployment</code>）。</li>
+    </ul>
+
+    <h3><span class="sec-id">7.3</span>理论到实战：<code>vllm serve</code> 核心参数对照表</h3>
+    <p>进入下一阶段终端实操时，每一条启动参数都能直接溯源到本讲义的对应章节：</p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:32%">vLLM 启动参数</th>
+          <th style="width:22%">对应讲义章节</th>
+          <th>底层作用与观测现象</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>--gpu-memory-utilization</code></td>
+          <td>第 1.2 节 &amp; 第 3.3 节</td>
+          <td>控制 HBM 总显存占用比例（默认 0.9）；除权重与激活外，剩余空间全部预先划给 <strong>PagedAttention 物理 KV Block 池</strong>（因此尚未发请求时 <code>nvidia-smi</code> 即显示高占用）。</td>
+        </tr>
+        <tr>
+          <td><code>--max-model-len</code></td>
+          <td>第 2.2 节 &amp; 第 3.3 节</td>
+          <td>单条请求允许的最大上下文长度（Prompt + Output），直接决定激活峰值与单请求 KV Cache 上限。</td>
+        </tr>
+        <tr>
+          <td><code>--enable-chunked-prefill</code></td>
+          <td>第 4.2 节</td>
+          <td>开启时间切片调度，限制单步输入矩阵行数，防长视频 Prefill 卡顿并发 Decode。</td>
+        </tr>
+        <tr>
+          <td><code>--enable-prefix-caching</code></td>
+          <td>第 5.2 节</td>
+          <td>开启 vLLM 链式块哈希前缀复用（APC），跳过重复 System Prompt 的 Prefill。</td>
+        </tr>
+        <tr>
+          <td><code>--tensor-parallel-size N</code></td>
+          <td>第 6.2 节</td>
+          <td>开启 \(N\) 卡张量并行（TP），权重与 KV 均摊至 \(N\) 张 GPU，降低单卡显存并加快 Decode。</td>
+        </tr>
+        <tr>
+          <td><code>--enable-expert-parallel</code></td>
+          <td>第 6.3 节</td>
+          <td>针对 MoE 模型开启专家并行（EP），将完整专家分摊至多卡并通过 <code>All-to-All</code> 路由。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    <span>LLM Inference &amp; Deployment Textbook · Volume I</span>
+    <span>Systematic Reference · 2026-12-17</span>
+  </footer>
+
+</main>
+
+<script>
+(function(){
+  const btn = document.getElementById('themeToggle');
+  const root = document.documentElement;
+  const saved = localStorage.getItem('deploy-note-theme');
+  if (saved) root.setAttribute('data-theme', saved);
+  btn.addEventListener('click', () => {
+    const isDark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = isDark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('deploy-note-theme', next);
+  });
+})();
+</script>
+</body>
+</html>

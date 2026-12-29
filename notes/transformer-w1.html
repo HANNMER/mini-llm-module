@@ -1,0 +1,613 @@
+<!doctype html><html lang="zh-CN"><head><meta charset=utf-8><title>从零理解 Transformer</title>
+  <style>body{margin:auto;max-width:860px;padding:24px;font:17px/1.85 sans-serif;color:#222c39;background:#faf9f5}section{border-bottom:1px solid #ddd;padding:20px 0}a,h2{color:#29557c}td,th{padding:8px;border:1px solid #bbb}pre,figure{margin:15px 0;background:#edece6;padding:18px}math{padding:5px 0}aside.notes{display:none}</style><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><style>
+ .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
+ mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
+ @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
+ </style><a class="return-link" href="../index.html#notes">←　学习笔记</a><section id="attention-is-all-you-need" class="slide level2 cover">
+<h2>Attention Is All You Need</h2>
+<div class="eyebrow">
+ATTENTION IS ALL YOU NEED · WEEK 01 · 学习成果汇报
+</div>
+<div class="cover-title">
+从经典 Transformer<br>到现代 LLM
+</div>
+<div class="cover-sub">
+一条主线：放弃循环，让任意位置直接交换信息
+</div>
+<div class="hero-flow">
+<div>
+源序列<br><small>Token + Position</small>
+</div>
+<b>→</b>
+<div>
+Encoder<br><small>Self-Attention · FFN</small>
+</div>
+<b>⇢</b>
+<div>
+Decoder<br><small>Masked Self-Attention · Cross-Attention · FFN</small>
+</div>
+<b>→</b>
+<div>
+目标序列<br><small>逐 Token 生成</small>
+</div>
+</div>
+<div class="hero-thesis">
+<strong>核心命题</strong>　Attention 换来更好的并行性与更短的信息路径；代价是随序列长度平方增长的交互计算。
+</div>
+</section>
+<section id="原始-transformer先看整体地图" class="slide level2">
+<h2>原始 Transformer：先看整体地图</h2>
+<div class="lead">
+Encoder 编码源序列；Decoder 在已生成前缀和 Encoder 表示的条件下生成目标序列。
+</div>
+<figure>输入嵌入与位置编码 → 编码器 → 交叉注意力<br>右移后的目标序列 → 掩码自注意力 → 交叉注意力 → 前馈网络 → 输出概率<br><a href="https://arxiv.org/pdf/1706.03762#page=3">查看论文原图（图 1）</a></figure>
+</section>
+<section id="attention-的收益与代价" class="slide level2">
+<h2>Attention 的收益与代价</h2>
+<div class="cols">
+<div class="panel">
+<h3>
+原论文 Table 1 · 三种层的比较
+</h3>
+<div class="model-sketches">
+<div>
+<b>Recurrent · 逐步传递</b>
+<div class="rnn-chain">
+<span>x₁</span><i>→</i><span>x₂</span><i>→</i><span>x₃</span><i>→</i><span>x₄</span>
+</div>
+</div>
+<div>
+<b>Convolutional · 局部窗口</b>
+<div class="cnn-chain">
+<span>x₁</span><span>x₂</span><span>x₃</span><span>x₄</span><em>k = 3</em>
+</div>
+</div>
+</div>
+<table class="paper-table">
+<thead>
+<tr>
+<th>
+层类型
+</th>
+<th>
+每层计算
+</th>
+<th>
+顺序操作
+</th>
+<th>
+最大路径
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="focus">
+<td>
+Self-Attention
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L^2d)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+</tr>
+<tr>
+<td>
+Recurrent
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(Ld^2)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L)</annotation></semantics></math>
+</td>
+</tr>
+<tr>
+<td>
+Convolutional
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(kLd^2)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+</td>
+<td>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mo>log</mo><mi>k</mi></msub><mi>L</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(\log_k L)</annotation></semantics></math>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="source">
+Table 1 重绘自 Vaswani et al.&nbsp;(2017) <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">原论文 PDF</a>；上方为机制示意。<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>：序列长度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>：表示维度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>：卷积核宽度。
+</div>
+<div class="note-box teal">
+平方级交互，换 <b>O(1) 顺序操作</b>与 <b>O(1) 最大路径</b>。
+</div>
+</div>
+<div class="panel">
+<h3>
+平方复杂度从哪里来？
+</h3>
+<div class="attention-sketch">
+<div class="attn-labels">
+<span>Q₁</span><span>Q₂</span><span>Q₃</span><span>Q₄</span>
+</div>
+<div class="attn-grid">
+<span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+</div>
+<div class="attn-caption">
+每个 Query × 全部 Key<br><b><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>×</mo><mi>L</mi></mrow><annotation encoding="application/x-tex">L\times L</annotation></semantics></math> 个交互</b>
+</div>
+</div>
+<div class="eqrow">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>L</mi><mo>×</mo><mi>d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">Q,K,V\in\mathbb{R}^{L\times d}</annotation></semantics></math>
+</div>
+<div class="eqrow">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>L</mi><mo>×</mo><mi>L</mi></mrow></msup></mrow><annotation encoding="application/x-tex">S=QK^\top\in\mathbb{R}^{L\times L}</annotation></semantics></math>
+</div>
+<div class="count-flow">
+<span><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> 个 Query</span><b>×</b><span>每个匹配 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> 个 Key</span><b>×</b><span>每点积约 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math> 次运算</span>
+</div>
+<div class="result">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mo>:</mo><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">QK^\top: O(L^2d)</annotation></semantics></math> · <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>softmax</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>S</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>V</mi><mo>:</mo><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\operatorname{softmax}(S)V: O(L^2d)</annotation></semantics></math>
+</div>
+<div class="note-box orange">
+<b>元素数 ≠ 计算量</b><br>分数矩阵有 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>L</mi><mn>2</mn></msup><annotation encoding="application/x-tex">L^2</annotation></semantics></math> 个元素；完整概率张量形状为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">[</mo><mi>B</mi><mo>,</mo><mi>H</mi><mo>,</mo><mi>L</mi><mo>,</mo><mi>L</mi><mo stretchy="true" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[B,H,L,L]</annotation></semantics></math>。每元素 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math> 字节时，单个完整矩阵存储量 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><mi>B</mi><mi>H</mi><msup><mi>L</mi><mn>2</mn></msup><mi>s</mi></mrow><annotation encoding="application/x-tex">M=BHL^2s</annotation></semantics></math>。
+</div>
+</div>
+</div>
+</section>
+<section id="qkv缩放点积与多头注意力" class="slide level2">
+<h2>QKV、缩放点积与多头注意力</h2>
+<div class="mha-layout">
+<figure class="mha-figure">
+<div class="mha-x">
+输入 X · [B,L,D]
+</div>
+<div class="mha-down">
+↓ 各头从完整 X 学习独立投影
+</div>
+<div class="mha-heads">
+<div>
+<b>Head 1</b><span>Q₁ · K₁ · V₁</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+<div>
+<b>Head 2</b><span>Q₂ · K₂ · V₂</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+<div>
+<b>Head H</b><span>Qₕ · Kₕ · Vₕ</span><small>QKᵀ → ÷√dₖ → Softmax → ×V</small>
+</div>
+</div>
+<div class="mha-down">
+↓
+</div>
+<div class="mha-out">
+Concat 各头 → <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math> 输出投影
+</div>
+<figcaption>
+依据 Vaswani et al.&nbsp;(2017), <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Figure 2</a> 重绘。
+</figcaption>
+</figure>
+<div class="mha-explain">
+<div class="formula">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><mspace width="1.0em"></mspace><mi>K</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><mspace width="1.0em"></mspace><mi>V</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>V</mi></msub></mrow><annotation encoding="application/x-tex">Q=XW_Q,\quad K=XW_K,\quad V=XW_V</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>Attention</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>softmax</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V</annotation></semantics></math>
+</div>
+<div class="mha-definition">
+Q 是查询，K 是匹配依据，V 是被聚合的信息。
+</div>
+<div class="mha-reasons">
+<div class="mha-reason">
+<div class="mha-reason-title">
+<span>01 · 缩放点积</span><b>为什么除以 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>？</b>
+</div>
+<p>
+若 Q、K 各维独立、零均值、单位方差，点积方差约为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>k</mi></msub><annotation encoding="application/x-tex">d_k</annotation></semantics></math>；维度越高，Softmax 越容易饱和，梯度变小。
+</p>
+<div class="mha-chain">
+除以标准差 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math> <span>→</span> 方差约回到 1 <span>→</span> 缓解饱和
+</div>
+</div>
+<div class="mha-reason">
+<div class="mha-reason-title">
+<span>02 · 多头注意力</span><b>为什么需要多个头？</b>
+</div>
+<p>
+单头把多个位置的信息加权压成一个输出，不同位置的信号容易混在一起。
+</p>
+<div class="mha-chain">
+多个头并行关注不同位置与关系 <span>→</span> 缓解信息混合
+</div>
+</div>
+</div>
+<div class="softmax">
+稳定计算：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>softmax</mo><msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>i</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>m</mi></mrow></msup><mrow><msub><mo>∑</mo><mi>j</mi></msub><msup><mi>e</mi><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>−</mo><mi>m</mi></mrow></msup></mrow></mfrac><mo>,</mo><mspace width="0.222em"></mspace><mi>m</mi><mo>=</mo><msub><mo>max</mo><mi>j</mi></msub><msub><mi>x</mi><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">\operatorname{softmax}(x)_i=\frac{e^{x_i-m}}{\sum_j e^{x_j-m}},\ m=\max_jx_j</annotation></semantics></math>。减去同一个最大值不改结果，可避免指数上溢。
+</div>
+</div>
+</div>
+</section>
+<section id="位置编码attention-为什么不知道顺序" class="slide level2">
+<h2>位置编码：Attention 为什么不知道顺序？</h2>
+<div class="cols pos-cols">
+<div class="panel pos-visual">
+<h3>
+内容匹配本身没有绝对位置项
+</h3>
+<div class="tokens">
+<span>我</span><span>喜欢</span><span>吃</span><span>苹果</span>
+</div>
+<div class="plus">
+＋ 每个位置自己的位置向量
+</div>
+<div class="tokens positions">
+<span>PE₀</span><span>PE₁</span><span>PE₂</span><span>PE₃</span>
+</div>
+<div class="pos-cap">
+Token embedding + Positional Encoding → 输入表示
+</div>
+</div>
+<div class="panel">
+<h3>
+原始设计：正弦 / 余弦绝对位置编码
+</h3>
+<div class="pos-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><msub><mi>E</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mi>o</mi><mi>s</mi><mo>,</mo><mn>2</mn><mi>i</mi><mo stretchy="true" form="postfix">)</mo></mrow></msub><mo>=</mo><mo>sin</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>p</mi><mi>o</mi><mi>s</mi></mrow><msup><mn>10000</mn><mrow><mn>2</mn><mi>i</mi><mi>/</mi><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub></mrow></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">PE_{(pos,2i)}=\sin\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><msub><mi>E</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mi>o</mi><mi>s</mi><mo>,</mo><mn>2</mn><mi>i</mi><mo>+</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></msub><mo>=</mo><mo>cos</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>p</mi><mi>o</mi><mi>s</mi></mrow><msup><mn>10000</mn><mrow><mn>2</mn><mi>i</mi><mi>/</mi><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub></mrow></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">PE_{(pos,2i+1)}=\cos\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)</annotation></semantics></math>
+</div>
+<p>
+Attention 是内容寻址的加权求和；位置向量为输入补充语序信息。原论文希望正弦形式帮助模型利用相对位移关系。
+</p>
+<div class="note-box teal">
+设计期望不等于外推保证。长距离泛化仍有限，后续再研究 RoPE 等位置机制。
+</div>
+</div>
+</div>
+</section>
+<section id="因果-maskattention-为什么需要方向约束" class="slide level2">
+<h2>因果 Mask：Attention 为什么需要方向约束？</h2>
+<div class="lead mask-lead">
+Attention 默认允许每个位置读取整句；自回归预测下一个 Token 时，训练中的当前位置不能看到未来答案。
+</div>
+<div class="cols mask-cols">
+<div class="panel">
+<h3>
+“我 喜欢 吃 苹果” · 行为 Query，列为 Key
+</h3>
+<table class="mask">
+<thead>
+<tr>
+<th>
+Q &nbsp;K
+</th>
+<th>
+我
+</th>
+<th>
+喜欢
+</th>
+<th>
+吃
+</th>
+<th>
+苹果
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+我
+</th>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+喜欢
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+吃
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="no">
+×
+</td>
+</tr>
+<tr>
+<th>
+苹果
+</th>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+<td class="yes">
+✓
+</td>
+</tr>
+</tbody>
+</table>
+<div class="legend">
+<span>✓ 当前与过去可见</span><span>× 未来位置屏蔽</span>
+</div>
+</div>
+<div class="panel">
+<div class="formula mask-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac></mrow><annotation encoding="application/x-tex">S=\frac{QK^\top}{\sqrt{d_k}}</annotation></semantics></math><br><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>←</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><msub><mi>S</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>≤</mo><mi>i</mi></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><mi>−</mi><mi>∞</mi><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mi>j</mi><mo>&gt;</mo><mi>i</mi></mtd></mtr></mtable></mrow></mrow><annotation encoding="application/x-tex">S_{ij}\leftarrow\begin{cases}S_{ij},&amp;j\le i\\-\infty,&amp;j&gt;i\end{cases}</annotation></semantics></math>
+</div>
+<div class="bad">
+<b>Softmax 前乘 0</b><span>未来分数变 0，但 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>0</mn></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">e^0=1</annotation></semantics></math>，仍分到概率。</span>
+</div>
+<div class="bad">
+<b>Softmax 后乘 0</b><span>未来权重虽清零，剩余有效权重通常不再和为 1。</span>
+</div>
+<div class="note-box teal">
+先将无效分数设为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">-\infty</annotation></semantics></math>，再 Softmax：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mi>∞</mi></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">e^{-\infty}=0</annotation></semantics></math>。
+</div>
+</div>
+</div>
+</section>
+<section id="ffn残差与-layernorm如何支撑深层堆叠" class="slide level2">
+<h2>FFN、残差与 LayerNorm：如何支撑深层堆叠？</h2>
+<div class="stack">
+<div class="stack-part">
+<strong>A</strong>
+<div>
+<h3>
+原始 Transformer 是 Post-LN
+</h3>
+<div class="residual-figure">
+<span>输入 x</span><i>→</i><span>子层 F(x)</span><i>→</i><span>残差相加 x + F(x)</span><i>→</i><span>LayerNorm</span><em>↳ x 走残差路径，绕过子层</em>
+</div>
+<div class="inline-eq">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mo>LN</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">y=\operatorname{LN}(x+F(x))</annotation></semantics></math>
+</div>
+<p>
+Attention 交换位置间信息，逐位置 FFN 做非线性加工；原论文在<b>残差相加之后</b>归一化。<small><a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Vaswani et al., 2017, §3.1</a></small>
+</p>
+</div>
+</div>
+<div class="stack-part">
+<strong>B</strong>
+<div>
+<h3>
+LayerNorm 的统计量在哪里计算？
+</h3>
+<div class="norm-figure">
+<div>
+<b>BatchNorm</b><span class="norm-grid bn-grid"><i></i><i></i><i></i><i></i><i></i><i></i></span><small>跨样本，同一特征列</small>
+</div>
+<div>
+<b>LayerNorm</b><span class="norm-grid ln-grid"><i></i><i></i><i></i><i></i><i></i><i></i></span><small>单个 Token 的特征维</small>
+</div>
+</div>
+<p>
+同一 batch 有长度 5 与 100 的句子时，BN 要处理 padding、位置统计和训练 / 推理统计量；LN 对每个 Token 自行归一化，不依赖其他样本。<small>依据 <a href="https://arxiv.org/abs/1607.06450">Ba et al., 2016</a> 绘制；原 Transformer 论文未专门比较两者。</small>
+</p>
+</div>
+</div>
+<div class="stack-part">
+<strong>C</strong>
+<div>
+<h3>
+Post-LN 训练挑战 · 下周继续
+</h3>
+<p>
+LN 将 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">x+F(x)</annotation></semantics></math> 的激活分布重新规范化；若 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">F(x)</annotation></semantics></math> 相对残差 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> 过大，残差信号可能被淹没，深层优化更难。原论文使用 warmup；Pre-LN 将归一化移到子层前，让残差路径更直接：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mo>LN</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">y=x+F(\operatorname{LN}(x))</annotation></semantics></math>。<small><a href="https://proceedings.mlr.press/v119/xiong20b.html">Xiong et al., 2020</a></small>
+</p>
+</div>
+</div>
+</div>
+</section>
+<section id="纯张量手写-mha代码里实际有什么" class="slide level2">
+<h2>纯张量手写 MHA：代码里实际有什么？</h2>
+<div class="cols code-cols">
+<div class="panel shapes">
+<div>
+<b>输入</b><span>[B,L,D]</span>
+</div>
+<i>↓</i>
+<div>
+<b>Q/K/V 投影</b><span>q @ Wq 等；nn.Parameter 权重</span>
+</div>
+<i>↓</i>
+<div>
+<b>分头</b><span>[B,H,L,dₖ]</span>
+</div>
+<i>↓</i>
+<div>
+<b>分数 / 概率</b><span>[B,H,L,L]</span>
+</div>
+<i>↓</i>
+<div>
+<b>聚合 / 合头</b><span>[B,L,D]</span>
+</div>
+</div>
+<div class="code-panel">
+<h3>
+摘自现有 MHA.py · 核心实现
+</h3>
+<pre><code>Q = rearrange(q @ self.W_q,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+K = rearrange(k @ self.W_k,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+V = rearrange(v @ self.W_v,
+    "b n (h d) -&gt; b h n d", h=self.n_heads)
+scores = einsum(Q, K,
+    "b h nq dh, b h nk dh -&gt; b h nq nk")
+scores = scores / math.sqrt(self.d_head)
+if mask is not None:
+    scores = scores.masked_fill(mask == 0, -1e9)
+attn_probs = softmax(scores)</code></pre>
+<div class="code-foot">
+使用基础权重张量与矩阵运算，未使用 nn.Linear。完整实现含 V 加权、合头与输出投影。
+</div>
+</div>
+</div>
+</section>
+<section id="现场验证因果-mask-的两个验收条件" class="slide level2">
+<h2>现场验证：因果 Mask 的两个验收条件</h2>
+<div class="demo">
+切换至 VS Code 展示
+</div>
+<div class="demo-cards">
+<div>
+<span>01</span><b>未来位置概率 = 0</b>
+<p>
+检查上三角 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>j</mi><mo>&gt;</mo><mi>i</mi></mrow><annotation encoding="application/x-tex">j&gt;i</annotation></semantics></math>：<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">P_{ij}=0</annotation></semantics></math>。
+</p>
+</div>
+<div>
+<span>02</span><b>有效行概率和 = 1</b>
+<p>
+逐行检查 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>j</mi><mo>≤</mo><mi>i</mi></mrow></msub><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\sum_{j\le i}P_{ij}=1</annotation></semantics></math>（允许浮点误差）。
+</p>
+</div>
+</div>
+<div class="demo-foot">
+演示时同时核对扰动未来 Token 后，前缀位置的输出是否保持不变。<br>实际数值与输出由现场运行展示；此页不预填结果。
+</div>
+</section>
+<section id="为什么通用大模型广泛采用-decoder-only" class="slide level2">
+<h2>为什么通用大模型广泛采用 Decoder-Only？</h2>
+<div class="branches">
+<div>
+机器翻译等 Seq2Seq<br><small>源序列 → 目标序列</small>
+</div>
+<i>→</i>
+<div>
+Encoder–Decoder<br><small>编码源，再生成目标</small>
+</div>
+<div>
+通用自回归语言建模<br><small>网页 · 书籍 · 代码等文本</small>
+</div>
+<i>→</i>
+<div>
+Decoder-Only<br><small>读取前缀，预测下一 Token</small>
+</div>
+</div>
+<div class="chain">
+<span>无标注文本</span><i>→</i><span>每个位置提供下一个 Token 监督</span><i>→</i><span>因果注意力读取前缀</span><i>→</i><span>指令 / 上下文 / 生成统一成一条序列</span>
+</div>
+<div class="note-box teal llm">
+经过指令微调，模型进一步学习遵循用户指令。Decoder-Only 在<b>大规模自回归预训练</b>路线下统一了训练目标、数据利用和交互接口；Encoder–Decoder 仍可用于通用生成任务。
+</div>
+</section>
+<section id="六个维度从原始-transformer-到现代-llm" class="slide level2">
+<h2>六个维度：从原始 Transformer 到现代 LLM</h2>
+<div class="evolution">
+<div class="evo-head">
+<span>维度</span><span>原始 Transformer · 本周已学习</span><span>现代方向 · 后续深入</span>
+</div>
+<div>
+<span>整体架构</span><span>Encoder–Decoder</span><span>Decoder-Only</span>
+</div>
+<div>
+<span>位置与方向</span><span>正弦绝对位置编码；Decoder 因果 Mask</span><span>RoPE 等位置机制；保留因果注意力</span>
+</div>
+<div>
+<span>注意力计算</span><span>MHA；平方级分数矩阵</span><span>MHA / GQA 等；FlashAttention 等高效实现</span>
+</div>
+<div>
+<span>深层归一化</span><span>Post-LN：先残差相加，再 LN</span><span>Pre-LN 类结构</span>
+</div>
+<div>
+<span>归一化形式</span><span>LayerNorm</span><span>RMSNorm 等</span>
+</div>
+<div>
+<span>FFN 与训练效率</span><span>ReLU FFN；原论文训练配置</span><span>SwiGLU、可选 MoE 与优化配置</span>
+</div>
+</div>
+<div class="footnote">
+“现代方向”是演进地图，并非某个模型的统一组件清单。RoPE 算子验证、RMSNorm、SwiGLU 的实现与测试仍是下一阶段任务。
+</div>
+</section>
+<section id="本周总结与下一阶段计划" class="slide level2">
+<h2>本周总结与下一阶段计划</h2>
+<div class="summary">
+<div class="panel">
+<div class="eyebrow">
+THIS WEEK · 已完成学习
+</div>
+<h3>
+从组件清单走向设计因果链
+</h3>
+<div>
+<b>01</b>理解原始 Encoder–Decoder、三类 Attention 及 QKV 来源。
+</div>
+<div>
+<b>02</b>解释缩放、多头、位置编码、因果 Mask、FFN、残差与 LayerNorm 的作用。
+</div>
+<div>
+<b>03</b>能推导 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>L</mi><mn>2</mn></msup><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O(L^2d)</annotation></semantics></math> 计算量及 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">[</mo><mi>B</mi><mo>,</mo><mi>H</mi><mo>,</mo><mi>L</mi><mo>,</mo><mi>L</mi><mo stretchy="true" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[B,H,L,L]</annotation></semantics></math> 的显存压力。
+</div>
+<div>
+<b>04</b>已有纯张量 MHA 实现；虚拟机运行与 Mask 验收现场展示。
+</div>
+</div>
+<div class="panel plan">
+<div class="eyebrow">
+NEXT · 计划
+</div>
+<h3>
+从理解走向算子与数值验收
+</h3>
+<div>
+<b>01</b>RoPE 注入及相对位移性质验证。
+</div>
+<div>
+<b>02</b>RMSNorm 与 SwiGLU 实现、单元测试。
+</div>
+<div>
+<b>03</b>补齐 MHA / Mask 的数值验证与数学答辩。
+</div>
+<p>
+下一阶段以可运行代码和可复现断言作为完成标准。
+</p>
+</div>
+</div>
+
+</section></body></html>
