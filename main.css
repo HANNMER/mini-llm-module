@@ -8,7 +8,7 @@ a:hover,.active,i,small,.source{color:var(--gold)}
 header,nav,.brand,section,#list a{display:flex;align-items:center}
 header{position:absolute;inset:0 var(--edge) auto;justify-content:space-between;height:14svh;min-height:74px;z-index:1}
 .brand{font:18px Georgia;letter-spacing:.23em;gap:12px}
-svg{width:42px;color:var(--gold)}
+.brand svg{width:42px;color:var(--gold)}
 nav{gap:3vw;letter-spacing:.14em;font-size:14px}
 #home{height:100svh;min-height:520px;position:relative;overflow:hidden}
 .probe{position:absolute;width:min(76vw,125vh);left:69%;top:47%;transform:translate(-50%,-50%);animation:flight 12s ease-in-out -5s infinite alternate}
@@ -23,7 +23,13 @@ nav{gap:3vw;letter-spacing:.14em;font-size:14px}
 @keyframes near{from{transform:translate(-288px,-192px)}to{transform:translate(288px,192px)}}
 .paused .stars:before,.paused .stars:after,.paused :is(.sky,.probe){animation-play-state:paused}
 small{font:12px/1.5 sans-serif;letter-spacing:.19em}
-h1{position:absolute;left:var(--edge);top:47%;transform:translateY(-50%);margin:0;font:italic 400 min(8.6vw,15vh)/1.25 Georgia,"Times New Roman",serif;letter-spacing:-.035em}
+h1{position:absolute;left:var(--edge);top:47%;transform:translateY(-50%) rotate(-6deg);margin:0;width:min(37vw,65vh)}
+h1 svg{display:block;width:100%}
+h1 path{stroke-dasharray:1;animation:write var(--time) linear var(--start) both}
+@keyframes write{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.paused h1 path{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){h1 path{animation:none}}
+
 h2{font:normal clamp(48px,6vw,108px)/1.2 'Songti SC','Noto Serif CJK SC',SimSun,serif;letter-spacing:.08em;margin:25px 0}
 .record{position:absolute;bottom:8%;left:var(--edge);width:76px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#100f0b 3%,transparent 4% 18%,#342616 19%,transparent 20%),repeating-radial-gradient(circle,transparent 0 1px,#160e0260 1.3px 2px),repeating-conic-gradient(from 25deg,#654221,#ffdf90 45deg,#a77237 75deg,#f6d993 99deg,#654221 145deg);box-shadow:0 0 35px #ffbb441f;border:1px solid #ca9956}
 small{display:block;margin-bottom:5px}
@@ -44,11 +50,11 @@ em{margin-right:30px}
 section p{margin:10px 0}
 @media(max-width:740px){
 .brand{font-size:14px;gap:5px;letter-spacing:.13em}
-svg{width:32px}
+.brand svg{width:32px}
 nav{font-size:12px;letter-spacing:.04em}
 header{height:10svh}
 .probe{width:min(113vw,73svh);top:33%;left:52%}
-h1{top:67%;font-size:min(19vw,12svh)}
+h1{top:67%;width:min(72vw,42svh)}
 .record{bottom:6%;width:48px}
 button{bottom:6%}
 section{display:block}

@@ -22,7 +22,7 @@ function route(){
  document.body.classList.toggle('inner',page!=='#home')
  document.querySelectorAll('main').forEach(el=>el.hidden='#'+el.id!==page)
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===page))
- document.title='HANNMER · '+document.querySelector('main:not([hidden]) :is(h1,h2)').textContent
+ document.title='HANNMER · '+document.querySelector('main:not([hidden]) :is(h1,h2)').textContent.trim()
  window.scrollTo(0,0)
  motion()
 }
