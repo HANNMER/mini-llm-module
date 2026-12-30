@@ -1,220 +1,43 @@
-<title>现代 Transformer 组件演进报告</title>
-
-
-
-
-
-<style>
-:root{
-  --paper:#F7F8FA;
-  --panel:#FFFFFF;
-  --ink:#15171C;
-  --ink-soft:#5C6373;
-  --ink-faint:#8A90A0;
-  --rule:#DDE1E8;
-  --indigo:#2F3E7E;
-  --indigo-soft:#E9ECF8;
-  --teal:#116366;
-  --plum:#6B3E6E;
-  --amber:#B07C10;
-  --amber-soft:rgba(176,124,16,.10);
-  --good:#2E7D5B;
-  --bad:#9A5B5B;
-  --code-bg:#EEF0F4;
-  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
-  --sans:"Noto Sans SC",-apple-system,"Segoe UI",system-ui,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --paper:#111319; --panel:#171A21; --ink:#E5E7EE; --ink-soft:#A0A6B6;
-    --ink-faint:#6E7588; --rule:#2A2F3A; --indigo:#93A2E8; --indigo-soft:#232842;
-    --teal:#6BBDBD; --plum:#C39AC6; --amber:#D9A63A;
-    --amber-soft:rgba(217,166,58,.12); --good:#5FB98F; --bad:#D98A8A;
-    --code-bg:#1B1F27;
-  }
-}
-:root[data-theme="dark"]{
-  --paper:#111319; --panel:#171A21; --ink:#E5E7EE; --ink-soft:#A0A6B6;
-  --ink-faint:#6E7588; --rule:#2A2F3A; --indigo:#93A2E8; --indigo-soft:#232842;
-  --teal:#6BBDBD; --plum:#C39AC6; --amber:#D9A63A;
-  --amber-soft:rgba(217,166,58,.12); --good:#5FB98F; --bad:#D98A8A;
-  --code-bg:#1B1F27;
-}
-
-*{box-sizing:border-box}
-body{
-  margin:0; background:var(--paper); color:var(--ink);
-  font-family:var(--sans); font-size:16px; line-height:1.82;
-  padding-block:0; padding-inline:0; -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:840px;margin-inline:auto;padding-block:56px 110px;padding-inline:32px}
-
-/* ---------- 封面 ---------- */
-.cover{margin-bottom:44px;padding-bottom:30px;border-bottom:2px solid var(--ink)}
-.kicker{font:600 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--indigo);margin:0 0 16px}
-h1{font-family:var(--serif);font-weight:700;font-size:clamp(29px,4.4vw,42px);line-height:1.24;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.sub{font-size:16.5px;color:var(--ink-soft);margin:16px 0 0;line-height:1.75;max-width:60ch}
-.meta{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px;font:500 11px/1 var(--mono);color:var(--ink-faint)}
-
-.thesis{background:var(--indigo-soft);border:1px solid color-mix(in srgb,var(--indigo) 22%,transparent);border-radius:10px;padding:20px 22px;margin:30px 0 32px}
-.thesis p{margin:0;font-size:16px;line-height:1.8}
-.thesis p+p{margin-top:9px}
-.thesis b{color:var(--indigo)}
-
-/* ---------- 目录 ---------- */
-.toc{border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:18px 20px;margin:0 0 20px}
-.toc h4{margin:0 0 12px;font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
-.toc ol{margin:0;padding-inline-start:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
-.toc li{margin:0}
-.toc a{display:flex;gap:9px;align-items:baseline;padding:5px 0;color:var(--ink-soft);text-decoration:none;font-size:13.5px;border-bottom:1px solid transparent}
-.toc a:hover{color:var(--indigo);border-bottom-color:color-mix(in srgb,var(--indigo) 30%,transparent)}
-.toc .n{font:600 10px/1 var(--mono);color:var(--ink-faint);flex:none;min-width:16px}
-
-/* ---------- 章节 ---------- */
-section{margin-top:58px;scroll-margin-top:24px}
-.sec-head{display:flex;align-items:baseline;gap:13px;margin-bottom:6px}
-.sec-num{font:600 11px/1 var(--mono);color:var(--ink-faint);border:1px solid var(--rule);border-radius:4px;padding:5px 7px;flex:none}
-h2{font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.015em;margin:0;text-wrap:balance}
-.sec-lead{color:var(--ink-soft);font-size:14.5px;margin:11px 0 20px;padding-inline-start:40px}
-
-h3.sub{
-  font-family:var(--serif);font-size:17px;font-weight:700;line-height:1.45;
-  margin:34px 0 12px;padding-inline-start:40px;letter-spacing:-.01em;
-}
-h3.sub .tag{
-  font:600 9.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--amber);margin-inline-end:9px;vertical-align:2px;
-}
-h3.sub[data-t="qa"] .tag{color:var(--indigo)}
-h4{font-size:14px;font-weight:700;margin:22px 0 8px;line-height:1.5}
-
-p{margin:0 0 13px}
-strong,b{font-weight:700}
-
-/* ---------- 四行结构 ---------- */
-.grid{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:9px;overflow:hidden;margin:0 0 6px}
-.row{display:grid;grid-template-columns:82px 1fr;background:var(--panel)}
-.row>.k{
-  font:600 11px/1.5 var(--mono);letter-spacing:.05em;color:var(--ink-faint);
-  padding:13px 0 13px 15px;background:color-mix(in srgb,var(--panel) 92%,var(--ink) 3%);
-}
-.row>.v{padding:13px 17px 13px 15px;font-size:14.5px;line-height:1.75}
-.row>.v p{margin:0}
-.row>.v p+p{margin-top:7px}
-.row[data-t="old"]>.k{color:var(--bad)}
-.row[data-t="fix"]>.k{color:var(--good)}
-.row[data-t="edge"]>.k{color:var(--amber)}
-
-.hl{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--amber) 32%,transparent) 0);font-weight:600}
-
-/* ---------- 公式 ---------- */
-.formula{
-  margin:16px 0;padding:13px 15px;overflow-x:auto;
-  background:var(--panel);border:1px solid var(--rule);border-radius:8px;font-size:15px;
-}
-.formula[data-cap]::before{
-  content:attr(data-cap);display:block;font:600 9.5px/1 var(--mono);
-  letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:10px;
-}
-mjx-container[jax="SVG"]{color:var(--ink)!important}
-mjx-container[jax="SVG"] svg{max-width:100%;height:auto}
-
-/* ---------- 表格 ---------- */
-.tw{overflow-x:auto;margin:16px 0 18px;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
-table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.62;font-variant-numeric:tabular-nums}
-th,td{text-align:start;padding:9px 13px;border-bottom:1px solid var(--rule);vertical-align:top}
-th{font-weight:600;color:var(--ink-soft);background:color-mix(in srgb,var(--panel) 92%,var(--ink) 3%);font-size:12px}
-tr:last-child td{border-bottom:0}
-
-.note{
-  border-inline-start:3px solid var(--rule);padding:2px 0 2px 14px;
-  color:var(--ink-soft);font-size:13.5px;line-height:1.75;margin:14px 0;
-}
-.note b{color:var(--ink)}
-
-/* ---------- 答问 ---------- */
-.qa{margin:0 0 20px;border:1px solid var(--rule);border-radius:9px;background:var(--panel);overflow:hidden}
-.qa>.q{
-  display:flex;gap:10px;align-items:baseline;margin:0;
-  padding:12px 16px;background:color-mix(in srgb,var(--panel) 92%,var(--indigo) 4%);
-  border-bottom:1px solid var(--rule);font-weight:700;font-size:14.5px;line-height:1.55;
-}
-.qa>.q .qn{
-  font:600 9.5px/1 var(--mono);letter-spacing:.08em;color:var(--indigo);
-  border:1px solid color-mix(in srgb,var(--indigo) 35%,transparent);
-  border-radius:3px;padding:4px 5px;flex:none;
-}
-.qa>.a{padding:14px 16px 16px}
-.qa>.a>p:last-child{margin-bottom:0}
-.qa>.a .formula{margin:12px 0}
-.qa>.a .tw{margin:12px 0}
-
-code{font-family:var(--mono);font-size:.86em;background:var(--code-bg);padding:2px 5px;border-radius:4px}
-pre{background:var(--code-bg);border:1px solid var(--rule);border-radius:8px;padding:13px 15px;overflow-x:auto;margin:14px 0;font-size:12.5px;line-height:1.7}
-pre code{background:none;padding:0}
-
-/* ---------- 收束 ---------- */
-.closing{margin-top:56px;padding:24px 26px;border-radius:10px;background:var(--panel);border:1px solid var(--rule);border-inline-start:3px solid var(--good)}
-.closing h3{font-family:var(--serif);font-size:17px;margin:0 0 12px;font-weight:700}
-.closing ol{margin:0;padding-inline-start:19px}
-.closing li{margin-bottom:8px;font-size:14.5px;line-height:1.75}
-.closing li:last-child{margin-bottom:0}
-
-footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule);font-size:12px;color:var(--ink-faint);line-height:1.7}
-
-@media (max-width:680px){
-  .wrap{padding-inline:18px;padding-block:32px 70px}
-  .row{grid-template-columns:1fr}
-  .row>.k{padding:9px 15px 0;background:transparent}
-  .row>.v{padding:3px 15px 13px}
-  .sec-lead,h3.sub{padding-inline-start:0}
-  .toc ol{grid-template-columns:1fr}
-}
-@media print{
-  body{background:#fff;color:#000;font-size:11pt}
-  .wrap{max-width:none;padding:0}
-  section{page-break-inside:avoid}
-  pre{white-space:pre-wrap}
-}
-</style><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><style>
- .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
- mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
- @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
- </style><a class="return-link" href="../index.html#notes">←　学习笔记</a>
-
-<div class="wrap">
-
-<header class="cover">
-  <p class="kicker">Week 2–3 · 组件演进报告</p>
-  <h1>现代 Transformer 的六个组件改造</h1>
-  <p class="sub">从 RoPE 到 Decoder Block 总装，再到模型缩放：<b>六个看似独立的改进，遵循同一条逻辑</b>——原设计在特定工况下暴露一个具体缺陷，于是换一个更贴合该工况的机制。</p>
-  <div class="meta">
-    <span>依据：RoFormer / RMSNorm / GLU Variants / Pre-LN / EfficientNet / GQA</span>
-    <span>代码：mini_llm_core/modules/</span>
-  </div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>走进现代 Transformer · Voyager</title>
+  <link rel="stylesheet" href="../track.css">
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body data-chapter="week2-3" id="top">
+<a class="skip-link" href="#article">跳到正文</a>
+<header class="reader-bar">
+  <nav aria-label="全站导航">
+    <a class="reader-brand" href="../index.html#home">HANNMER</a>
+    <a href="../index.html#notes">学习航线</a>
+    <a href="../index.html#journey">个人经历</a>
+  </nav>
 </header>
-
+<div class="reader-layout">
+  <details class="reader-panel reader-route">
+    <summary>航线目录</summary>
+    <nav id="route-list" aria-label="航线目录"></nav>
+  </details>
+  <details class="reader-panel reader-outline" id="contents">
+    <summary>本文目录</summary>
+    <nav aria-label="本文目录"><ol id="outline-list"></ol></nav>
+  </details>
+  <main class="reader-body" id="article">
+    <header class="reader-cover">
+      <p class="track-label">02 / 模型架构</p>
+      <h1>走进现代 Transformer</h1>
+      <p class="reader-lede">沿着位置编码、归一化、前馈网络和 KV 头数逐项对比，理解 RoPE、RMSNorm、SwiGLU、Pre-LN 与 GQA 怎么装进同一个 Block。</p>
+    </header>
+    <article class="note-article">
 <div class="thesis">
   <p><b>一句话主线：</b>2017 年的 Transformer 是为「6 层、机器翻译、短句、有监督」设计的。当工况变成「几十层、通用生成、长上下文、推理成本敏感」，四个组件的假设同时失效。<b>现代改造不是「原设计错了」，而是为新工况重新配平。</b></p>
   <p><b>每节的展开方式：</b>原做法 → 缺陷 → <b>改动（本节重点，含推导）</b> → 代价 → 答问。</p>
 </div>
-
-<nav class="toc">
-  <h4>目录</h4>
-  <ol>
-    <li><a href="#s1"><span class="n">01</span>位置编码：从「加」到「转」</a></li>
-    <li><a href="#s2"><span class="n">02</span>归一化：删掉「减均值」</a></li>
-    <li><a href="#s3"><span class="n">03</span>激活函数：从硬开关到门控</a></li>
-    <li><a href="#s4"><span class="n">04</span>归一化位置：挪一个加号</a></li>
-    <li><a href="#s5"><span class="n">05</span>KV 头：从每头独占到分组共享</a></li>
-    <li><a href="#s6"><span class="n">06</span>总装：六件零件装成一个 Block</a></li>
-    <li><a href="#s7"><span class="n">07</span>模型缩放：三个旋钮不能只拧一个</a></li>
-  </ol>
-</nav>
-
 <div class="tw">
-  <table>
+  <div class="note-table table-wide"><table>
     <thead>
       <tr><th>组件</th><th>原设计</th><th>暴露的缺陷</th><th>现代改法</th><th>核心收益</th></tr>
     </thead>
@@ -227,11 +50,10 @@ footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule);font-si
       <tr><td><b>模型缩放</b></td><td>手工只拧一个旋钮</td><td>三维串联，单维度很快撞上另两个瓶颈</td><td><b>复合缩放</b>：按 1:2:2 的算力价格配平</td><td>同预算下精度显著更高</td></tr>
     </tbody>
   </table>
-</div>
-
+</div></div>
 <!-- ============================================================ -->
 <section id="s1">
-  <div class="sec-head"><span class="sec-num">01</span><h2>位置编码：从「加」到「转」</h2></div>
+  <div class="sec-head"><span class="sec-num">01</span><h2 data-outline="s1">位置编码：从「加」到「转」</h2></div>
   <p class="sec-lead">六个改造里唯一一个被<b>整体替换</b>的组件——不是改良，是换机制。</p>
 
   <div class="grid">
@@ -287,7 +109,7 @@ footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule);font-si
   <p><b>第四步 · 翻译成实数矩阵。</b> 乘以 <code>e^{iφ}</code> 就是逆时针转 φ 度：</p>
   <div class="formula">
     \[
-    R(\phi)=\begin{pmatrix}\cos\phi & -\sin\phi\\ \sin\phi & \cos\phi\end{pmatrix},
+    R(\phi)=\begin{pmatrix}\cos\phi &amp; -\sin\phi\\ \sin\phi &amp; \cos\phi\end{pmatrix},
     \qquad
     f_{q,k}(x_m,m)=R(m\theta)\,W_{q,k}x_m
     \]
@@ -323,7 +145,7 @@ footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--rule);font-si
     \]
   </div>
   <p>于是整段写成"逐元素乘 + 一个换位算子"：</p>
-  <pre><code>def rotate_half(x):                       # (x1, x2) -> (-x2, x1)
+  <pre><code>def rotate_half(x):                       # (x1, x2) -&gt; (-x2, x1)
     x1, x2 = x.chunk(2, dim=-1)
     return torch.cat([-x2, x1], dim=-1)
 
@@ -355,7 +177,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
       <p>不行，会<b>周期混叠</b>。假如所有维度用同一个 θ，整个 64 维向量的变换就退化成"同一个二维旋转复制 32 份"，位置信息只剩<b>一个角度</b>，而角度是周期性的——位置 0 和位置 2π/θ 完全无法区分。</p>
       <p>多频率解决的是<b>多尺度分辨</b>：<code>θ_i = base^(−2i/d)</code> 让周期从约 6 个位置一直铺到约 47000 个位置，跨 4 个数量级。</p>
       <div class="tw">
-        <table>
+        <div class="note-table table-wide"><table>
           <thead><tr><th>维度 i</th><th>θ<sub>i</sub></th><th>转一圈要几个位置</th><th>负责分辨</th></tr></thead>
           <tbody>
             <tr><td>0</td><td>1.0</td><td>约 6</td><td>近邻（差 1–2 个 token）</td></tr>
@@ -363,7 +185,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td>31</td><td>1.3e−4</td><td>约 47000</td><td>全文档级</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p>类比钟表：只有秒针就只能分辨"当前秒"，加上分针、时针才能唯一确定时刻。<b>32 对频率 = 32 根转速不同的指针。</b></p>
     </div>
   </div>
@@ -373,7 +195,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     <div class="a">
       <p>先看失败的机理。<b>某一维在长度为 L 的序列上转过的总弧长是 <code>L·θ_i</code></b>。代入 L=512、d=64，计算各维转了<b>几圈</b>：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>维度</th><th>转过的圈数</th><th>状态</th></tr></thead>
           <tbody>
             <tr><td>i=0（最快）</td><td>81.5 圈</td><td>圆上每个角度都见过，天生可外推</td></tr>
@@ -381,11 +203,11 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td>i=31（最慢）</td><td><b>0.011 圈</b>（3.9°）</td><td><b>只见证过极小一段弧</b></td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p>所以外推失败<b>不是整体崩掉，而是集中在低频维</b>——它们退化成了"有量程限制的绝对位置编码"。</p>
       <p><b>三种解法都是在重新分配转速</b>：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>方案</th><th>公式</th><th>问题</th></tr></thead>
           <tbody>
             <tr><td><b>PI</b>（位置插值）</td><td>所有 θ<sub>i</sub> ÷ s</td><td>高频维本来好好的，被无差别压慢，<b>损局部分辨率</b></td></tr>
@@ -393,15 +215,14 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td><b>YaRN</b></td><td>按"转过圈数"分三段 + 温度补偿</td><td>最精确；额外补偿 softmax 熵升高</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>为什么改 base 就够了</b>：因为 <code>θ_i = base^(−2i/d)</code>，缩放比例 <code>θ′_i/θ_i = (base′/base)^(−2i/d)</code>——<b>随 i 指数变化</b>，天然就是"高频少缩、低频多缩"。取 <code>base′ = base·s^(d/(d−2))</code> 时，i=0 处比例恰为 1（完全不动），i=d/2−1 处恰为 1/s（正是 PI 的全量缩放）。</p>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s2">
-  <div class="sec-head"><span class="sec-num">02</span><h2>归一化：删掉「减均值」</h2></div>
+  <div class="sec-head"><span class="sec-num">02</span><h2 data-outline="s2">归一化：删掉「减均值」</h2></div>
   <p class="sec-lead">不是找到了更快的写法，而是论证了 LayerNorm 里有一半可以不要。</p>
 
   <div class="grid">
@@ -456,7 +277,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     =\sqrt{\tfrac{1}{d}\textstyle\sum(\alpha x_i)^2}
     =\alpha\,\mathrm{RMS}(x)
     \quad\Longrightarrow\quad
-    \mathrm{RMSNorm}(\alpha x)=\mathrm{RMSNorm}(x),\ \alpha>0
+    \mathrm{RMSNorm}(\alpha x)=\mathrm{RMSNorm}(x),\ \alpha&gt;0
     \]
   </div>
   <p class="note"><b>re-scaling invariance 完整保住</b>——输入整体放大 10 倍，输出完全不变。但<b>平移不变性丢了</b>：<code>x + c·1</code> 进来，输出会变。这正是论文的赌注：<b>归一化的收益主要来自尺度不变，而非位置不变。</b></p>
@@ -493,7 +314,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     <div class="a">
       <p>先把 GPU 的层级讲清楚。<b>GPU 不是一个整体在算，而是成千上万个线程分块协作</b>：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>概念</th><th>是什么</th><th>特点</th></tr></thead>
           <tbody>
             <tr><td><b>thread（线程）</b></td><td>最小的执行单位，有自己的寄存器</td><td>最快</td></tr>
@@ -503,7 +324,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td><b>barrier</b>（<code>__syncthreads</code>）</td><td>"所有人都到了才能继续"的口令</td><td><b>必须等最慢的那个线程</b>，快的只能空转</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>求一行 4096 个数的和，为什么要用白板？</b>因为这 4096 个元素被分给 128 个线程，每人算 32 个的局部和。<b>局部和散在 128 个寄存器里</b>，必须汇总：</p>
       <pre><code>① 每个线程算自己 32 个的局部和        ← 纯寄存器，无同步
 ② 32 个线程在 warp 内 shuffle 交换      ← 硬件同步，无 barrier
@@ -540,10 +361,9 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s3">
-  <div class="sec-head"><span class="sec-num">03</span><h2>激活函数：从硬开关到门控</h2></div>
+  <div class="sec-head"><span class="sec-num">03</span><h2 data-outline="s3">激活函数：从硬开关到门控</h2></div>
   <p class="sec-lead">这一步常被讲成一条直线演进，其实是<b>两次独立的替换</b>：先修开关的形状，再改结构本身。</p>
 
   <div class="grid">
@@ -568,7 +388,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     \frac{\partial\mathcal{L}}{\partial W_1}
     =\frac{\partial\mathcal{L}}{\partial y}\cdot
     \frac{\partial y}{\partial \mathrm{ReLU}}\cdot
-    \underbrace{\frac{\partial\,\mathrm{ReLU}(z)}{\partial z}}_{=0\ \text{若}\ z<0}\cdot
+    \underbrace{\frac{\partial\,\mathrm{ReLU}(z)}{\partial z}}_{=0\ \text{若}\ z&lt;0}\cdot
     \frac{\partial z}{\partial W_1}
     =0
     \]
@@ -586,7 +406,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   <p>Φ 是标准正态分布的累积分布函数（CDF），含义是"x 在标准正态下排在第几百分位"。</p>
 
   <div class="tw">
-    <table>
+    <div class="note-table table-wide"><table>
       <thead><tr><th>x</th><th>Φ(x)</th><th>GELU = x·Φ(x)</th><th>对比 ReLU</th></tr></thead>
       <tbody>
         <tr><td>+2</td><td>0.977</td><td>1.954</td><td>几乎不衰减</td></tr>
@@ -596,7 +416,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <tr><td>−2</td><td>0.023</td><td>−0.046</td><td>接近 0，但仍非零</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
 
   <p><b>③ 非单调为什么是有用的（不是 bug）。</b> 在 x≈−0.75 处 GELU 取全局最小值 −0.17，之后单调回 0。所以对于"稍微偏负"的输入，它输出一个更大的负值——这会对上游产生一个<b>干净的负梯度信号</b>，把预激活继续往负方向推，最终穿过死区。</p>
   <p class="note"><b>一句话</b>：ReLU 的负半轴是<b>沉默</b>，GELU 的负半轴是<b>小声否定</b>。前者不可恢复，后者可恢复。</p>
@@ -618,7 +438,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
 
   <p><b>⑤ 为什么是 Swish 而不是 sigmoid 当门。</b> 这是最容易被问倒的一点：</p>
   <div class="tw">
-    <table>
+    <div class="note-table"><table>
       <thead><tr><th></th><th>sigmoid</th><th>Swish</th></tr></thead>
       <tbody>
         <tr><td>输出范围</td><td>(0, 1)</td><td>(−0.278, +∞)</td></tr>
@@ -626,7 +446,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <tr><td>正半轴导数</td><td>σ(1−σ) → <b>0</b></td><td>≈ <b>1</b>（近似线性）</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note"><b>第二行最要命</b>：sigmoid 在"门开到最大"时导数反而趋近 0——<b>越活跃越不传递梯度</b>。Swish 在正半轴近似线性，避开了这种饱和。所以这不只是美学偏好，在深层有实质意义。</p>
 
   <p><b>⑥ "双线性"到底指什么</b>（考点原词，必须对上）。把输出的一个维度展开：</p>
@@ -665,14 +485,14 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     <div class="a">
       <p><b>两步改的根本不是同一个东西。</b></p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>步骤</th><th>改的是什么</th><th>解决的问题</th></tr></thead>
           <tbody>
             <tr><td><b>ReLU → GELU</b></td><td>开关的<b>形状</b>：从 0/1 硬切变平滑曲线</td><td>死神经元、不可导、负区间无信息</td></tr>
             <tr><td><b>GELU → SwiGLU</b></td><td>网络的<b>结构</b>：从一元函数变二元乘积</td><td>单条通路的表达力上限</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p>所以"直线演进"这个说法是误导的。<b>GELU 修好的是"开关不好用"，SwiGLU 修好的是"只有一个开关"。即使 GELU 完美，它仍然是"一个输入、一次非线性"。</b></p>
     </div>
   </div>
@@ -708,7 +528,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
       <p><b>② 两条路径互相乘对方</b>：门的梯度被内容幅度调制，内容的梯度被门的开合调制。所以"这个特征该不该学"不是全局决定的，而是被另一方动态调节。</p>
       <p><b>③ 更强的说法：Jacobian 从对角变满秩。</b></p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th></th><th>单层 Jacobian</th><th>深层连乘后</th></tr></thead>
           <tbody>
             <tr><td>ReLU</td><td>对角矩阵，元素 0/1</td><td>死掉的维度<b>每层</b>都乘 0，永久断流</td></tr>
@@ -716,16 +536,15 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td>SwiGLU</td><td><b>两个满秩项之和</b>（稠密）</td><td><b>一项弱，另一项仍在</b></td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p class="note"><b>边界（必须说）</b>：跨层的梯度主干仍然是<b>残差连接</b>，不是 SwiGLU。SwiGLU 只让"这一层"的 Jacobian 不容易退化。把两者混为一谈是这道题最常见的失分点。<br>
       另外"梯度通道更多"是<b>结构性观察</b>，不是"因此一定更好训练"的定理——乘性结构也可能<b>增大</b>层间尺度差异，所以现代模型要把它和 Pre-LN / RMSNorm 配套使用。</p>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s4">
-  <div class="sec-head"><span class="sec-num">04</span><h2>归一化位置：挪一个加号</h2></div>
+  <div class="sec-head"><span class="sec-num">04</span><h2 data-outline="s4">归一化位置：挪一个加号</h2></div>
   <p class="sec-lead">六个改造里改动最小、收益最大的一处——只改了一个先后顺序。</p>
 
   <div class="grid">
@@ -761,13 +580,13 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     \]
   </div>
   <div class="tw">
-    <table>
+    <div class="note-table table-wide"><table>
       <thead><tr><th>r = ‖f‖/‖h‖</th><th>0.1</th><th>1.0（初始化）</th><th>3.0</th><th>10</th><th>100</th></tr></thead>
       <tbody>
         <tr><td><b>残差份额</b></td><td>99.5%</td><td>70.7%</td><td>31.6%</td><td><b>9.95%</b></td><td><b>1.0%</b></td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note">残差的本意是"最差也只是不干活"。但 LN 接在加号后面，<b>它有权把残差那一份直接抹掉</b>——这个保证被绕过了。Pre-LN 里 h 原封不动坐在加号左边，f 再大也只是"在旁边加一笔"，<b>结构上不可能抹掉它</b>。</p>
 
   <p><b>第三步 · f 为什么会突然变大。</b> f 不是可以独立调节的量，它是<b>两层矩阵乘出来的</b>：<code>‖f‖ ~ ‖x‖·‖W₁‖·‖W₂‖</code>。权重涨 10 倍，f 涨约 100 倍。再叠加大学习率（一步就走出一个数量级）和 FFN 2048 维的放大作用，就会偶发 spike。</p>
@@ -784,7 +603,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     \[
     \frac{\partial h_L}{\partial h_l}
     =\prod_{k=l+1}^{L}\big(I+J_k\big)
-    =I+\sum_k J_k+\sum_{k<m}J_kJ_m+\cdots+\prod_k J_k
+    =I+\sum_k J_k+\sum_{k\lt m}J_kJ_m+\cdots+\prod_k J_k
     \tag{7}
     \]
   </div>
@@ -802,7 +621,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   </div>
   <p><b>这个因子是一个投影</b>：它减掉"均值方向"的分量，也减掉"沿当前特征方向"的分量，再乘上一个依赖数据的 1/σ。</p>
   <div class="tw">
-    <table>
+    <div class="note-table"><table>
       <thead><tr><th></th><th>Pre-LN</th><th>Post-LN</th></tr></thead>
       <tbody>
         <tr><td>层间 Jacobian</td><td><code>I + J<sub>l</sub></code></td><td><code>J<sub>LN</sub>·(I + J<sub>f</sub>)</code></td></tr>
@@ -810,7 +629,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <tr><td>展开后第一项</td><td><code>I</code>（与深度无关）</td><td><code>∏ J<sub>LN</sub></code>（L 个投影连乘）</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note"><b>关键</b>：投影不是可逆的——每次都在丢掉一个方向上的分量，连乘 L 次之后，能穿过的梯度方向越来越少。<b>注意由此得到的结论是梯度范数随深度"变化"，不是简单的"衰减"</b>——Xiong et al. 2020 的定量结果是初始化时梯度范数随深度<b>快速增长</b>。</p>
 
   <div class="grid" style="margin-top:22px">
@@ -838,7 +657,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     <div class="a">
       <p><b>先纠正一个前提</b>：Post-LN 深层的问题<b>不是激活值爆炸</b>——每层都被归一化回方差 1，前向不会失控。真正的麻烦有三个，且互相加强：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>#</th><th>问题</th><th>为什么越深越致命</th></tr></thead>
           <tbody>
             <tr><td>①</td><td>残差被淹没</td><td>层数越多，每层都有一次"f 压过 h"的机会；一旦某层发生，下面所有层的输入都是被稀释过的残差</td></tr>
@@ -846,7 +665,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
             <tr><td>③</td><td>早期对学习率极敏感</td><td>f 是两层矩阵乘出来的，lr 一大就涨一个数量级，正好触发 ①</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>warmup 压住的是 ③，但治不了 ①②</b>。Pre-LN 则是从结构上拆掉 ①②：归一化作用在 h 的副本上（不再是和），且 h 原封不动坐在加号左边。</p>
     </div>
   </div>
@@ -865,14 +684,14 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
       <p><b>这条线的结论是"增长受控"</b>：1000 层只涨 √1000 ≈ 31.6 倍，是多项式而非指数。它解释的是<b>为什么 Pre-LN 可以堆很深</b>。</p>
       <p><b>但别把它当成"训练不动"的解释</b>。Post-LN 恰恰是<b>方差被钉死</b>（每层按回 1）——它的病不在方差，而在<b>残差的可辨识度</b>被牺牲。两条因果链要分开讲：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>因果链</th><th>解释什么</th></tr></thead>
           <tbody>
             <tr><td><b>方差累加</b>（√L 增长）</td><td>Pre-LN 为什么能堆深、以及它为什么需要 final norm</td></tr>
             <tr><td><b>残差稀释</b>（1/√(1+r²)）</td><td>Post-LN 为什么必须 warmup、为什么浅层好深层差</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
     </div>
   </div>
 
@@ -886,10 +705,9 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s5">
-  <div class="sec-head"><span class="sec-num">05</span><h2>KV 头：从每头独占到分组共享</h2></div>
+  <div class="sec-head"><span class="sec-num">05</span><h2 data-outline="s5">KV 头：从每头独占到分组共享</h2></div>
   <p class="sec-lead">前四个组件改的是"算得对不对"，这一个改的是"推理跑不跑得起"——它省的不是算力，是带宽。</p>
 
   <div class="grid">
@@ -926,7 +744,7 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     \]
   </div>
   <div class="tw">
-    <table>
+    <div class="note-table"><table>
       <thead><tr><th>G 取值</th><th>就是</th><th>每组 Q 头数</th></tr></thead>
       <tbody>
         <tr><td>G = H</td><td><b>MHA</b></td><td>1</td></tr>
@@ -934,12 +752,12 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <tr><td>G = 1</td><td><b>MQA</b></td><td>H</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note"><b>所以 MHA 和 MQA 只是 GQA 的两个端点。</b> 这是理解三者关系最省力的方式——不要当成三种并列结构去记。</p>
 
   <p><b>第三步 · 实现上只改投影矩阵的列数。</b></p>
   <div class="tw">
-    <table>
+    <div class="note-table table-wide"><table>
       <thead><tr><th>矩阵</th><th>MHA (G=H)</th><th>GQA</th><th>MQA (G=1)</th></tr></thead>
       <tbody>
         <tr><td>W<sub>q</sub></td><td>(d, d)</td><td>(d, d)</td><td>(d, d)</td></tr>
@@ -948,18 +766,18 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <tr><td>W<sub>o</sub></td><td>(d, d)</td><td>(d, d)</td><td>(d, d)</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note"><b>Q 的投影一点没变</b>——GQA 只砍 K、V。所以它的表达力损失比 MQA 小得多：<b>"问"的能力没动，只是"资料库"的粒度变粗了。</b></p>
 
   <p><b>第四步 · 前向怎么把形状对上。</b> Q 有 H 个头、K 只有 G 个，打分前要把 K/V 沿 head 维复制 H/G 份：</p>
-  <pre><code>q = rearrange(x @ Wq, "b n (h d) -> b h n d", h=H)   # (B, H, n, dh)
-k = rearrange(x @ Wk, "b n (g d) -> b g n d", g=G)   # (B, G, n, dh)
+  <pre><code>q = rearrange(x @ Wq, "b n (h d) -&gt; b h n d", h=H)   # (B, H, n, dh)
+k = rearrange(x @ Wk, "b n (g d) -&gt; b g n d", g=G)   # (B, G, n, dh)
 
 q, k = rope(q), rope(k)                    # RoPE 只作用 Q、K
 k = k.repeat_interleave(H // G, dim=1)     # → (B, H, n, dh)
 v = v.repeat_interleave(H // G, dim=1)
 
-s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
+s = einsum(q, k, "b h nq d, b h nk d -&gt; b h nq nk") * dh ** -0.5</code></pre>
   <p class="note"><b>别被 repeat_interleave 骗了</b>：它只在<b>这一次前向的打分</b>里临时展开；<b>KV cache 存的是复制之前的 G 份</b>。省的是跨步解码要反复读的持久存储，不是一次前向的临时张量。</p>
 
   <p><b>第五步 · 算清楚省了多少。</b> 以 Qwen2.5-7B 为例（d=3584，H=28，G=4，d_head=128，L=28 层）：</p>
@@ -973,7 +791,7 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
     \]
   </div>
   <div class="tw">
-    <table>
+    <div class="note-table table-wide"><table>
       <thead><tr><th>结构</th><th>每层 QKV 参数</th><th>28 层合计</th><th>32K 上下文 cache</th></tr></thead>
       <tbody>
         <tr><td>MHA (G=28)</td><td>38.5 M</td><td>1078 M</td><td>12.2 GiB</td></tr>
@@ -981,7 +799,7 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
         <tr><td>MQA (G=1)</td><td>13.8 M</td><td>386 M</td><td>0.44 GiB</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p><b>从 GQA 到 MQA 只再省 7% 参数</b>，质量代价却大得多——这就是它不在帕累托前沿上的原因。</p>
 
   <div class="grid" style="margin-top:22px">
@@ -1001,14 +819,14 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
     <div class="a">
       <p>生成分两个阶段，瓶颈完全不同：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>阶段</th><th>算什么</th><th>瓶颈</th></tr></thead>
           <tbody>
             <tr><td><b>prefill</b>（处理 prompt）</td><td>n 个 token 一次性算，大矩阵乘</td><td><b>算力</b>（compute-bound）</td></tr>
             <tr><td><b>decode</b>（逐 token 生成）</td><td>每步只算 1 个 token，但要读全部历史 K/V</td><td><b>带宽</b>（memory-bound）</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p>decode 时 GPU 的算力单元大部分在空转——<b>时间全花在把 cache 从显存搬进计算单元</b>。所以"减少 cache 字节数"直接等于"加快解码"，这比"省显存"更本质。</p>
       <p class="note">这也是为什么 GQA 和 MQA 被广泛采用：<b>推理成本敏感的场景（在线服务、长上下文）里，带宽就是硬约束。</b></p>
     </div>
@@ -1019,7 +837,7 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
     <div class="a">
       <p><b>帕累托最优的定义</b>：在不牺牲一项的前提下无法再改善另一项。这里两个目标是<b>质量</b>与<b>cache 大小</b>。</p>
       <div class="tw">
-        <table>
+        <div class="note-table table-wide"><table>
           <thead><tr><th>结构</th><th>质量</th><th>cache</th><th>在前沿上吗</th></tr></thead>
           <tbody>
             <tr><td>MHA</td><td>最高</td><td>最大</td><td>是（质量端点）</td></tr>
@@ -1027,7 +845,7 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
             <tr><td>MQA</td><td>明显下降</td><td>最小</td><td><b>否</b></td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>为什么 MQA 不在前沿上</b>：从 G=4 到 G=1，参数只省 7%、cache 再降 3.6 倍，但要让 28 个视角共用一个视角——<b>跨度的代价远大于这点收益</b>。</p>
       <p><b>为什么 GQA 的折中点成立</b>：H/G 在 4–8 时，同组的 Q 头本来就倾向于学相近的 KV 子空间，<b>共享造成的损失小于"多出来的视角"带来的收益</b>。这个区间不是算出来的，是实验扫出来的——但它有结构上的解释。</p>
     </div>
@@ -1038,7 +856,7 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
     <div class="a">
       <p><b>三步</b>：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>步</th><th>做什么</th><th>为什么可行</th></tr></thead>
           <tbody>
             <tr><td>①</td><td><b>组内平均池化</b> K/V 权重：<code>W_k^GQA[g] = mean(W_k[i], i∈g)</code></td><td>同组的 K 头在训练中已被同一目标驱动，学到的子空间相近</td></tr>
@@ -1046,16 +864,15 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
             <tr><td>③</td><td>部署，cache 自动降 H/G 倍</td><td>结构已固化，无需运行时转换</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>为什么 GQA 能追平而 MQA 不能</b>：GQA 丢的是"组内细节"，MQA 丢的是"视角数量"。<b>训练能补偿组织方式的退化，补不回视角数量的缺失。</b></p>
       <p class="note"><b>一个工程细节</b>：平均池化后 K/V 的权重尺度会变小（平均 vs 求和）。如果原模型的 attention logits 尺度是精心调过的，改造后要先跑一遍前向看分布有没有漂移，必要时对 W<sub>k</sub> 乘 H/G 做补偿。</p>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s6">
-  <div class="sec-head"><span class="sec-num">06</span><h2>总装：六件零件装成一个 Block</h2></div>
+  <div class="sec-head"><span class="sec-num">06</span><h2 data-outline="s6">总装：六件零件装成一个 Block</h2></div>
   <p class="sec-lead">上面这些组件在真实模型里不是并列的，而是<b>按 Pre-LN 串成一条流水线</b>。</p>
 
   <h3 class="sub"><span class="tag">改动</span>装配顺序与单元测试</h3>
@@ -1064,8 +881,8 @@ s = einsum(q, k, "b h nq d, b h nk d -> b h nq nk") * dh ** -0.5</code></pre>
   <div class="formula" data-cap="现代 Decoder Block">
     \[
     \begin{aligned}
-    h &= x + \mathrm{GQA}\big(\mathrm{RoPE},\ \mathrm{RMSNorm}(x)\big)\\
-    y &= h + \mathrm{SwiGLU}\big(\mathrm{RMSNorm}(h)\big)
+    h &amp;= x + \mathrm{GQA}\big(\mathrm{RoPE},\ \mathrm{RMSNorm}(x)\big)\\
+    y &amp;= h + \mathrm{SwiGLU}\big(\mathrm{RMSNorm}(h)\big)
     \end{aligned}
     \]
   </div>
@@ -1093,7 +910,7 @@ class Block(nn.Module):
 
   <p><b>第三步 · 五项测试，证明它是"活的"。</b></p>
   <div class="tw">
-    <table>
+    <div class="note-table"><table>
       <thead><tr><th>测试</th><th>写法</th><th>失败意味着</th></tr></thead>
       <tbody>
         <tr><td><b>① 形状</b></td><td><code>assert out.shape == (B,n,d)</code></td><td>拼接或维度顺序错了</td></tr>
@@ -1103,7 +920,7 @@ class Block(nn.Module):
         <tr><td><b>⑤ bf16 不炸</b></td><td>转 bf16 再跑一遍前向</td><td>数值稳定性不足</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
 
   <p><b>第四步 · mask 测试为什么必须这样写。</b> 光看形状验不出来，因为 mask 写错时形状照样对。唯一能证明它生效的方式是<b>因果性测试</b>：</p>
   <pre><code>m = torch.tril(torch.ones(n, n, dtype=torch.bool))[None, None]
@@ -1133,7 +950,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     <div class="a">
       <p>逐参数遍历，三条一起查：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>断言</th><th>证明的是</th><th>常见原因</th></tr></thead>
           <tbody>
             <tr><td><code>grad is not None</code></td><td>该参数<b>在计算图上</b></td><td>没用 <code>nn.Parameter</code> 包、用了 <code>.data</code> 或 <code>no_grad()</code></td></tr>
@@ -1141,7 +958,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
             <tr><td><code>grad.abs().max() &gt; 0</code></td><td>该参数<b>真的在影响输出</b></td><td>被 detach()、或某子层输出恒为常数</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p class="note"><b>最容易漏的一点</b>：只查 <code>grad is not None</code> 是不够的——<b>梯度可能是全 0 或 NaN，而 not None 依然成立</b>。三条一起查才算完整验收。</p>
     </div>
   </div>
@@ -1151,7 +968,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     <div class="a">
       <p>按<b>从后往前</b>二分，越靠后的模块越容易观察：</p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>症状</th><th>最可能的位置</th><th>怎么确认</th></tr></thead>
           <tbody>
             <tr><td>后面的参数有梯度，前面没有</td><td>SwiGLU 里用了 <code>detach()</code></td><td>打印中间张量的 <code>requires_grad</code></td></tr>
@@ -1160,15 +977,14 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
             <tr><td>某个 RMSNorm 的 γ 梯度为 0</td><td>该子层输出恰好为 0，或 eps 过大</td><td>打印该子层输出范数</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>根因的排序</b>：先怀疑 mask（最容易被写反），再怀疑 RoPE（频率/配对约定），最后怀疑初始化尺度。</p>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <section id="s7">
-  <div class="sec-head"><span class="sec-num">07</span><h2>模型缩放：三个旋钮不能只拧一个</h2></div>
+  <div class="sec-head"><span class="sec-num">07</span><h2 data-outline="s7">模型缩放：三个旋钮不能只拧一个</h2></div>
   <p class="sec-lead">前六节在改"一个块长什么样"，这一节回答另一个问题——<b>堆多少块、每块多宽、喂多大的输入。</b></p>
 
   <div class="grid">
@@ -1246,7 +1062,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     \]
   </div>
   <div class="tw">
-    <table>
+    <div class="note-table table-wide"><table>
       <thead><tr><th>旋钮</th><th>单步倍率</th><th>在 FLOPs 里的指数</th><th>对总倍率的贡献</th></tr></thead>
       <tbody>
         <tr><td>深度 d</td><td>1.20</td><td>1</td><td>1.20</td></tr>
@@ -1254,7 +1070,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
         <tr><td>分辨率 r</td><td>1.15</td><td>2</td><td>1.32</td></tr>
       </tbody>
     </table>
-  </div>
+  </div></div>
   <p class="note"><b>要点</b>：涨得最少的两个（宽度 10%、分辨率 15%），恰恰是算力价格最贵的两个。<b>它们不是"被冷落"，而是因为平方项让它们稍微一动就很贵。</b></p>
 
   <div class="grid" style="margin-top:22px">
@@ -1275,7 +1091,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     <div class="a">
       <p><b>不一样的，要分别讲。</b></p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th>只拧</th><th>瓶颈机制</th><th>表现</th></tr></thead>
           <tbody>
             <tr><td><b>深度</b></td><td>反向路径线性变长，即使有残差和 BN，优化仍会先撑不住</td><td>层数翻倍，精度提升远不到一倍</td></tr>
@@ -1283,7 +1099,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
             <tr><td><b>分辨率</b></td><td><b>感受野没变</b>——同样深的网络，最后一层能看到的原始像素范围固定</td><td>输入更清楚，但网络"看不见"</td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p class="note"><b>共同根因</b>：三者是<b>串联</b>的——分辨率提供像素 → 宽度编码成多特征 → 深度组合成高层语义。<b>任何一环不够，另外两环的投入都会浪费。</b> 所以"饱和"不是玄学，是"最短的板"效应。</p>
     </div>
   </div>
@@ -1312,7 +1128,7 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     <div class="a">
       <p><b>不能照抄，但思路可以迁移。</b></p>
       <div class="tw">
-        <table>
+        <div class="note-table"><table>
           <thead><tr><th></th><th>CNN（EfficientNet）</th><th>Transformer</th></tr></thead>
           <tbody>
             <tr><td>主成本项</td><td>卷积：<code>d·w²·r²</code></td><td>FFN：<code>L·d²</code>；attention：<code>L·n²·d</code></td></tr>
@@ -1321,12 +1137,11 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
             <tr><td>典型做法</td><td>按 1:2:2 配平</td><td>先定 d，再按预算分 L 与 d<sub>ff</sub></td></tr>
           </tbody>
         </table>
-      </div>
+      </div></div>
       <p><b>一个直接推论</b>：Transformer 里"加宽度"（d_model）会同时放大 attention 的 <code>n²d</code> 和 FFN 的 <code>d²</code>，是双重代价；而"加 d_ff"只动 FFN 那一项。<b>所以现代模型更愿意把参数堆在 FFN 上</b>（这就是 Qwen2.5-7B 的 d_ff/d_model 达到 5.29 的原因）。</p>
     </div>
   </div>
 </section>
-
 <!-- ============================================================ -->
 <div class="closing">
   <h3>六句话收束</h3>
@@ -1342,13 +1157,12 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
     <b>共同点：</b>六个改动都在回答同一个问题——<b>「2017 年的假设，在今天的工况下还成立吗？」</b> 答案是不成立的，而每一处改动，都是把那个假设换成更贴合新工况的版本。
   </p>
 </div>
-
-<footer>
-  完整推导、数值对照与代码见同目录讲义：RoPE / RMSNorm / SwiGLU / Pre-LN（Week 2），EfficientNet / GQA / Block 总装（Week 3）。
-</footer>
-
+      <p class="reader-bridge">模型结构定义了前向计算。接下来把视角移到反向传播之后，看看优化器如何利用梯度更新这些权重。</p>
+    </article>
+    <nav class="chapter-links" id="chapter-links" aria-label="前后篇"></nav>
+  </main>
 </div>
-
+<script src="../track.js"></script>
 <script>
 window.MathJax = {
   tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
@@ -1358,3 +1172,5 @@ window.MathJax = {
 };
 </script>
 <script async src="tex-svg.js"></script>
+</body>
+</html>

@@ -1,17 +1,39 @@
-<!doctype html><html lang="zh-CN"><head><meta charset=utf-8><title>从零理解 Transformer</title>
-  <style>body{margin:auto;max-width:860px;padding:24px;font:17px/1.85 sans-serif;color:#222c39;background:#faf9f5}section{border-bottom:1px solid #ddd;padding:20px 0}a,h2{color:#29557c}td,th{padding:8px;border:1px solid #bbb}pre,figure{margin:15px 0;background:#edece6;padding:18px}math{padding:5px 0}aside.notes{display:none}</style><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><style>
- .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
- mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
- @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
- </style><a class="return-link" href="../index.html#notes">←　学习笔记</a><section id="attention-is-all-you-need" class="slide level2 cover">
-<h2>Attention Is All You Need</h2>
-<div class="eyebrow">
-ATTENTION IS ALL YOU NEED · WEEK 01 · 学习成果汇报
-</div>
-<div class="cover-title">
-从经典 Transformer<br>到现代 LLM
-</div>
-<div class="cover-sub">
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>认识 Transformer · Voyager</title>
+  <link rel="stylesheet" href="../track.css">
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body data-chapter="transformer-w1" id="top">
+<a class="skip-link" href="#article">跳到正文</a>
+<header class="reader-bar">
+  <nav aria-label="全站导航">
+    <a class="reader-brand" href="../index.html#home">HANNMER</a>
+    <a href="../index.html#notes">学习航线</a>
+    <a href="../index.html#journey">个人经历</a>
+  </nav>
+</header>
+<div class="reader-layout">
+  <details class="reader-panel reader-route">
+    <summary>航线目录</summary>
+    <nav id="route-list" aria-label="航线目录"></nav>
+  </details>
+  <details class="reader-panel reader-outline" id="contents">
+    <summary>本文目录</summary>
+    <nav aria-label="本文目录"><ol id="outline-list"></ol></nav>
+  </details>
+  <main class="reader-body" id="article">
+    <header class="reader-cover">
+      <p class="track-label">01 / 模型架构</p>
+      <h1>认识 Transformer</h1>
+      <p class="reader-lede">从原论文的编码器—解码器结构出发，理解 Q、K、V 如何交换信息，以及位置编码和因果掩码为何缺一不可。</p>
+    </header>
+    <article class="note-article">
+<section id="attention-is-all-you-need" class="slide level2 cover">
+<h2 data-outline="attention-is-all-you-need">从 Token 交换信息开始</h2><div class="cover-sub">
 一条主线：放弃循环，让任意位置直接交换信息
 </div>
 <div class="hero-flow">
@@ -36,14 +58,14 @@ Decoder<br><small>Masked Self-Attention · Cross-Attention · FFN</small>
 </div>
 </section>
 <section id="原始-transformer先看整体地图" class="slide level2">
-<h2>原始 Transformer：先看整体地图</h2>
+<h2 data-outline="原始-transformer先看整体地图">原始 Transformer：先看整体地图</h2>
 <div class="lead">
 Encoder 编码源序列；Decoder 在已生成前缀和 Encoder 表示的条件下生成目标序列。
 </div>
 <figure>输入嵌入与位置编码 → 编码器 → 交叉注意力<br>右移后的目标序列 → 掩码自注意力 → 交叉注意力 → 前馈网络 → 输出概率<br><a href="https://arxiv.org/pdf/1706.03762#page=3">查看论文原图（图 1）</a></figure>
 </section>
 <section id="attention-的收益与代价" class="slide level2">
-<h2>Attention 的收益与代价</h2>
+<h2 data-outline="attention-的收益与代价">Attention 的收益与代价</h2>
 <div class="cols">
 <div class="panel">
 <h3>
@@ -63,7 +85,7 @@ Encoder 编码源序列；Decoder 在已生成前缀和 Encoder 表示的条件�
 </div>
 </div>
 </div>
-<table class="paper-table">
+<div class="note-table table-wide"><table class="paper-table">
 <thead>
 <tr>
 <th>
@@ -125,8 +147,8 @@ Convolutional
 </tr>
 </tbody>
 </table>
-<div class="source">
-Table 1 重绘自 Vaswani et al.&nbsp;(2017) <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">原论文 PDF</a>；上方为机制示意。<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>：序列长度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>：表示维度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>：卷积核宽度。
+</div><div class="source">
+Table 1 重绘自 Vaswani et al. (2017) <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">原论文 PDF</a>；上方为机制示意。<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>：序列长度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>：表示维度，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>：卷积核宽度。
 </div>
 <div class="note-box teal">
 平方级交互，换 <b>O(1) 顺序操作</b>与 <b>O(1) 最大路径</b>。
@@ -166,7 +188,7 @@ Table 1 重绘自 Vaswani et al.&nbsp;(2017) <a href="https://papers.neurips.cc/
 </div>
 </section>
 <section id="qkv缩放点积与多头注意力" class="slide level2">
-<h2>QKV、缩放点积与多头注意力</h2>
+<h2 data-outline="qkv缩放点积与多头注意力">QKV、缩放点积与多头注意力</h2>
 <div class="mha-layout">
 <figure class="mha-figure">
 <div class="mha-x">
@@ -193,7 +215,7 @@ Table 1 重绘自 Vaswani et al.&nbsp;(2017) <a href="https://papers.neurips.cc/
 Concat 各头 → <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math> 输出投影
 </div>
 <figcaption>
-依据 Vaswani et al.&nbsp;(2017), <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Figure 2</a> 重绘。
+依据 Vaswani et al. (2017), <a href="https://papers.neurips.cc/paper/7181-attention-is-all-you-need.pdf">Figure 2</a> 重绘。
 </figcaption>
 </figure>
 <div class="mha-explain">
@@ -234,7 +256,7 @@ Q 是查询，K 是匹配依据，V 是被聚合的信息。
 </div>
 </section>
 <section id="位置编码attention-为什么不知道顺序" class="slide level2">
-<h2>位置编码：Attention 为什么不知道顺序？</h2>
+<h2 data-outline="位置编码attention-为什么不知道顺序">位置编码：Attention 为什么不知道顺序？</h2>
 <div class="cols pos-cols">
 <div class="panel pos-visual">
 <h3>
@@ -270,7 +292,7 @@ Attention 是内容寻址的加权求和；位置向量为输入补充语序信�
 </div>
 </section>
 <section id="因果-maskattention-为什么需要方向约束" class="slide level2">
-<h2>因果 Mask：Attention 为什么需要方向约束？</h2>
+<h2 data-outline="因果-maskattention-为什么需要方向约束">因果 Mask：Attention 为什么需要方向约束？</h2>
 <div class="lead mask-lead">
 Attention 默认允许每个位置读取整句；自回归预测下一个 Token 时，训练中的当前位置不能看到未来答案。
 </div>
@@ -279,11 +301,11 @@ Attention 默认允许每个位置读取整句；自回归预测下一个 Token 
 <h3>
 “我 喜欢 吃 苹果” · 行为 Query，列为 Key
 </h3>
-<table class="mask">
+<div class="note-table table-wide"><table class="mask">
 <thead>
 <tr>
 <th>
-Q &nbsp;K
+Q  K
 </th>
 <th>
 我
@@ -370,7 +392,7 @@ Q &nbsp;K
 </tr>
 </tbody>
 </table>
-<div class="legend">
+</div><div class="legend">
 <span>✓ 当前与过去可见</span><span>× 未来位置屏蔽</span>
 </div>
 </div>
@@ -391,7 +413,7 @@ Q &nbsp;K
 </div>
 </section>
 <section id="ffn残差与-layernorm如何支撑深层堆叠" class="slide level2">
-<h2>FFN、残差与 LayerNorm：如何支撑深层堆叠？</h2>
+<h2 data-outline="ffn残差与-layernorm如何支撑深层堆叠">FFN、残差与 LayerNorm：如何支撑深层堆叠？</h2>
 <div class="stack">
 <div class="stack-part">
 <strong>A</strong>
@@ -443,7 +465,7 @@ LN 将 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semant
 </div>
 </section>
 <section id="纯张量手写-mha代码里实际有什么" class="slide level2">
-<h2>纯张量手写 MHA：代码里实际有什么？</h2>
+<h2 data-outline="纯张量手写-mha代码里实际有什么">纯张量手写 MHA：代码里实际有什么？</h2>
 <div class="cols code-cols">
 <div class="panel shapes">
 <div>
@@ -489,7 +511,7 @@ attn_probs = softmax(scores)</code></pre>
 </div>
 </section>
 <section id="现场验证因果-mask-的两个验收条件" class="slide level2">
-<h2>现场验证：因果 Mask 的两个验收条件</h2>
+<h2 data-outline="现场验证因果-mask-的两个验收条件">现场验证：因果 Mask 的两个验收条件</h2>
 <div class="demo">
 切换至 VS Code 展示
 </div>
@@ -512,7 +534,7 @@ attn_probs = softmax(scores)</code></pre>
 </div>
 </section>
 <section id="为什么通用大模型广泛采用-decoder-only" class="slide level2">
-<h2>为什么通用大模型广泛采用 Decoder-Only？</h2>
+<h2 data-outline="为什么通用大模型广泛采用-decoder-only">为什么通用大模型广泛采用 Decoder-Only？</h2>
 <div class="branches">
 <div>
 机器翻译等 Seq2Seq<br><small>源序列 → 目标序列</small>
@@ -537,7 +559,7 @@ Decoder-Only<br><small>读取前缀，预测下一 Token</small>
 </div>
 </section>
 <section id="六个维度从原始-transformer-到现代-llm" class="slide level2">
-<h2>六个维度：从原始 Transformer 到现代 LLM</h2>
+<h2 data-outline="六个维度从原始-transformer-到现代-llm">六个维度：从原始 Transformer 到现代 LLM</h2>
 <div class="evolution">
 <div class="evo-head">
 <span>维度</span><span>原始 Transformer · 本周已学习</span><span>现代方向 · 后续深入</span>
@@ -566,7 +588,7 @@ Decoder-Only<br><small>读取前缀，预测下一 Token</small>
 </div>
 </section>
 <section id="本周总结与下一阶段计划" class="slide level2">
-<h2>本周总结与下一阶段计划</h2>
+<h2 data-outline="本周总结与下一阶段计划">本周总结与下一阶段计划</h2>
 <div class="summary">
 <div class="panel">
 <div class="eyebrow">
@@ -610,4 +632,13 @@ NEXT · 计划
 </div>
 </div>
 
-</section></body></html>
+</section>
+      <p class="reader-bridge">多头注意力和残差结构提供了共同的骨架。下一篇沿着这套骨架，观察长上下文和深层堆叠带来的新约束。</p>
+    </article>
+    <nav class="chapter-links" id="chapter-links" aria-label="前后篇"></nav>
+  </main>
+</div>
+<script src="../track.js"></script>
+
+</body>
+</html>

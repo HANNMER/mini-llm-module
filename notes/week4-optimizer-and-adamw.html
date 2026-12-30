@@ -1,211 +1,45 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Week 4：优化器演进：从 SGD、AdamW 到 Muon</title>
-
-
-
-
-
-<style>
-:root{
-  --paper:#F7F8FA;
-  --panel:#FFFFFF;
-  --ink:#15171C;
-  --ink-soft:#5C6373;
-  --ink-faint:#8A90A0;
-  --rule:#DDE1E8;
-  --indigo:#2F3E7E;
-  --indigo-soft:#E9ECF8;
-  --teal:#116366;
-  --plum:#6B3E6E;
-  --amber:#B07C10;
-  --amber-soft:rgba(176,124,16,.10);
-  --good:#2E7D5B;
-  --bad:#9A5B5B;
-  --code-bg:#EEF0F4;
-  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
-  --sans:"Noto Sans SC",-apple-system,"Segoe UI",system-ui,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --paper:#111319; --panel:#171A21; --ink:#E5E7EE; --ink-soft:#A0A6B6;
-    --ink-faint:#6E7588; --rule:#2A2F3A; --indigo:#93A2E8; --indigo-soft:#232842;
-    --teal:#6BBDBD; --plum:#C39AC6; --amber:#D9A63A;
-    --amber-soft:rgba(217,166,58,.12); --good:#5FB98F; --bad:#D98A8A;
-    --code-bg:#1B1F27;
-  }
-}
-
-*{box-sizing:border-box}
-body{
-  margin:0; background:var(--paper); color:var(--ink);
-  font-family:var(--sans); font-size:16px; line-height:1.82;
-  padding-block:0; padding-inline:0; -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:900px;margin-inline:auto;padding-block:56px 110px;padding-inline:32px}
-
-.cover{margin-bottom:44px;padding-bottom:30px;border-bottom:2px solid var(--ink)}
-.kicker{font:600 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--indigo);margin:0 0 16px}
-h1{font-family:var(--serif);font-weight:700;font-size:clamp(29px,4.4vw,42px);line-height:1.24;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.sub{font-size:16.5px;color:var(--ink-soft);margin:16px 0 0;line-height:1.75;max-width:60ch}
-.meta{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px;font:500 11px/1 var(--mono);color:var(--ink-faint)}
-
-.thesis{background:var(--indigo-soft);border:1px solid color-mix(in srgb,var(--indigo) 22%,transparent);border-radius:10px;padding:20px 22px;margin:30px 0 32px}
-.thesis p{margin:0;font-size:16px;line-height:1.8}
-.thesis p+p{margin-top:9px}
-.thesis b{color:var(--indigo)}
-
-.toc{border:1px solid var(--rule);border-radius:9px;background:var(--panel);padding:18px 20px;margin:0 0 20px}
-.toc h4{margin:0 0 12px;font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
-.toc ol{margin:0;padding-inline-start:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
-.toc li{margin:0}
-.toc a{display:flex;gap:9px;align-items:baseline;padding:5px 0;color:var(--ink-soft);text-decoration:none;font-size:13.5px;border-bottom:1px solid transparent;transition:.2s}
-.toc a:hover{color:var(--indigo);border-bottom-color:color-mix(in srgb,var(--indigo) 30%,transparent)}
-.toc .n{font:600 10px/1 var(--mono);color:var(--ink-faint);flex:none;min-width:16px}
-
-section{margin-top:58px;scroll-margin-top:24px}
-.sec-head{display:flex;align-items:baseline;gap:13px;margin-bottom:6px}
-.sec-num{font:600 11px/1 var(--mono);color:var(--ink-faint);border:1px solid var(--rule);border-radius:4px;padding:5px 7px;flex:none}
-h2{font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.35;letter-spacing:-.015em;margin:0;text-wrap:balance}
-.sec-lead{color:var(--ink-soft);font-size:14.5px;margin:11px 0 20px;padding-inline-start:40px}
-
-h3.sub{
-  font-family:var(--serif);font-size:18.5px;font-weight:700;line-height:1.5;
-  margin:38px 0 16px;padding-inline-start:0;letter-spacing:-.01em;
-}
-h3.sub .tag{
-  font:600 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--amber);margin-inline-end:11px;vertical-align:1px;
-  background:var(--amber-soft);padding:3px 6px;border-radius:3px;
-}
-h3.sub[data-t="qa"] .tag{color:var(--indigo)}
-h4{font-size:14px;font-weight:700;margin:22px 0 8px;line-height:1.5}
-
-p{margin:0 0 13px}
-strong,b{font-weight:700}
-em{color:var(--plum);font-style:italic}
-
-.eq{
-  background:var(--code-bg);border-radius:6px;padding:11px 14px;
-  font-family:var(--mono);font-size:13.5px;overflow-x:auto;
-  margin:13px 0;line-height:1.6;color:var(--ink-soft);
-}
-
-.note{
-  background:color-mix(in srgb,var(--teal) 8%,transparent);border-left:3px solid var(--teal);
-  padding:13px 16px;margin:16px 0;border-radius:4px;font-size:14.5px;line-height:1.7;
-}
-.note strong{color:var(--teal)}
-
-.insight{
-  background:color-mix(in srgb,var(--plum) 8%,transparent);border-left:3px solid var(--plum);
-  padding:13px 16px;margin:16px 0;border-radius:4px;font-size:14.5px;line-height:1.7;
-}
-.insight strong{color:var(--plum)}
-
-.highlight{
-  background:var(--amber-soft);padding:2px 5px;border-radius:3px;color:var(--amber);font-weight:700;
-}
-
-.critical{
-  font-size:15.5px;font-weight:700;color:var(--indigo);line-height:1.8;
-  background:var(--indigo-soft);padding:14px 16px;margin:18px 0;border-left:4px solid var(--indigo);border-radius:4px;
-}
-
-.key-insight{
-  font-size:15px;font-weight:600;color:var(--plum);line-height:1.75;
-  background:color-mix(in srgb,var(--plum) 10%,transparent);padding:12px 16px;margin:16px 0;border-left:3px solid var(--plum);border-radius:4px;
-}
-
-.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
-.compare>div{border:1px solid var(--rule);border-radius:8px;padding:16px;background:var(--panel)}
-.compare h4{margin-top:0;font-size:13px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
-.compare ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.7}
-.compare li{margin:6px 0}
-
-ul,ol{margin:0 0 13px;padding-inline-start:22px}
-li{margin:5px 0}
-
-code{
-  background:var(--code-bg);padding:2px 6px;border-radius:3px;
-  font-family:var(--mono);font-size:13.5px;color:var(--ink);
-}
-
-a{color:var(--indigo);text-decoration:underline;text-decoration-skip-ink:auto}
-a:hover{color:var(--plum)}
-
-.grid{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:9px;overflow:hidden;margin:16px 0}
-.row{display:grid;grid-template-columns:100px 1fr;background:var(--panel)}
-.row>.k{font:600 11px/1.5 var(--mono);letter-spacing:.05em;color:var(--ink-faint);padding:13px 0 13px 15px;background:color-mix(in srgb,var(--panel) 92%,var(--ink) 3%);text-transform:uppercase}
-.row>.v{padding:13px 0 13px 15px;color:var(--ink-soft);font-size:14px}
-
-.divider{height:1px;background:var(--rule);margin:32px 0}
-
-#muon,#contents{scroll-margin-top:18px}
-.steps{padding:10px 16px 10px 40px;background:var(--code-bg);border-radius:8px}
-.steps li::marker{color:var(--indigo)}
-.steps b{display:inline-block;min-width:9em}
-.steps span{display:inline-block}
-#muon .eq,.steps span{font:1.05em/1.95 Georgia,serif}
-#muon .eq{white-space:nowrap}
-#muon .v{padding-right:14px}
-#muon .spectrum{display:table;width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
-.spectrum th,.spectrum td{padding:8px 2px;border-bottom:1px solid var(--rule)}
-.spectrum th{background:var(--code-bg);font-size:14px}
-.spectrum td:nth-child(2){color:var(--indigo);font-weight:bold}
-@media(max-width:640px){
- .wrap{padding:24px 18px 72px}
- .toc ol,.compare{grid-template-columns:1fr}
- .steps span{display:block}
- #muon .row{grid-template-columns:76px 1fr}
- #muon .eq,.steps span{font-size:16px}
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>从 SGD、AdamW 到 Muon · Voyager</title>
+  <link rel="stylesheet" href="../track.css">
+  <link rel="stylesheet" href="reader.css">
 </head>
-<body><style>
- .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
- mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
- @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
- </style><a class="return-link" href="../index.html#notes">←　学习笔记</a>
-
-<div class="wrap">
-
+<body data-chapter="week4-optimizer-and-adamw" id="top">
+<a class="skip-link" href="#article">跳到正文</a>
+<header class="reader-bar">
+  <nav aria-label="全站导航">
+    <a class="reader-brand" href="../index.html#home">HANNMER</a>
+    <a href="../index.html#notes">学习航线</a>
+    <a href="../index.html#journey">个人经历</a>
+  </nav>
+</header>
+<div class="reader-layout">
+  <details class="reader-panel reader-route">
+    <summary>航线目录</summary>
+    <nav id="route-list" aria-label="航线目录"></nav>
+  </details>
+  <details class="reader-panel reader-outline" id="contents">
+    <summary>本文目录</summary>
+    <nav aria-label="本文目录"><ol id="outline-list"></ol></nav>
+  </details>
+  <main class="reader-body" id="article">
+    <header class="reader-cover">
+      <p class="track-label">03 / 模型训练</p>
+      <h1>从 SGD、AdamW 到 Muon</h1>
+      <p class="reader-lede">从病态曲率出发，追踪动量、逐元素步长、解耦权重衰减和矩阵正交化分别解决什么问题。</p>
+    </header>
+    <article class="note-article">
 <!-- ==================== 封面 ==================== -->
-<div class="cover">
-  <div class="kicker">WEEK 4 学习报告</div>
-  <h1>优化器演进：从 SGD、AdamW 到 Muon</h1>
-  <p class="sub">从 SGD 的病态曲率出发，推导动量、自适应步长和解耦权重衰减，核算优化器状态的显存开销，最后用 Muon 理解矩阵级更新。</p>
-  <div class="meta">
-    <span>📅 2026-11-09 ~ 2026-11-11</span>
-    <span>👤 学习者：内部学员</span>
-    <span>🎯 目标：M1 Checkpoint 验收</span>
-  </div>
-</div>
-
 <div class="thesis">
   <p><b>如何确定更新方向和步长？</b> 动量利用过去的梯度，AdamW 根据历史统计量调整每个元素的步长，Muon 则进一步考察整块权重矩阵的更新方向。</p>
 </div>
-
 <!-- ==================== 目录 ==================== -->
-<div class="toc" id="contents">
-  <h4>内容导航</h4>
-  <ol>
-    <li><a href="#p1"><span class="n">1</span> SGD 的病态曲率诊断</a></li>
-    <li><a href="#p2"><span class="n">2</span> 动量法与 NAG 的加速机制</a></li>
-    <li><a href="#p3"><span class="n">3</span> 从 AdaGrad 到 Adam 的自适应演进</a></li>
-    <li><a href="#p4"><span class="n">4</span> AdamW：权重衰减的正确打开方式</a></li>
-    <li><a href="#p5"><span class="n">5</span> Optimizer State 的存储与精度账本</a></li>
-    <li><a href="#muon"><span class="n">6</span> Muon 的矩阵正交化与参数分组</a></li>
-  </ol>
-</div>
-
 <!-- ==================== PART 1 ==================== -->
 <section id="p1">
-<div class="sec-head"><div class="sec-num">1</div><h2>SGD 的病态曲率诊断</h2></div>
+<div class="sec-head"><div class="sec-num">1</div><h2 data-outline="p1">SGD 的病态曲率诊断</h2></div>
 <p class="sec-lead">为什么用同一个学习率，有的参数方向疯狂振荡，有的方向却如履薄冰？</p>
 
 <h3 class="sub"><span class="tag">引入</span> 单一标量学习率的根本困境</h3>
@@ -227,7 +61,7 @@ a:hover{color:var(--plum)}
 
 <p>其中 A 是对称正定矩阵（Hessian），梯度始终是 ∇L(θ) = Aθ。这个设定看似太简化，其实是整个推导的关键——它让我们能<em>精确</em>地看清楚曲率如何影响收敛，没有噪声、没有非凸性干扰。</p>
 
-<p>因为 A 对称正定，可以对角化：A = Q Λ Qᵀ，其中 Λ = diag(λ₁, ..., λₙ)，λ₁ ≥ ... ≥ λₙ > 0 是 A 的特征值。做换元 z = Qᵀθ（旋转到特征向量坐标系），loss 变成完全解耦的形式：</p>
+<p>因为 A 对称正定，可以对角化：A = Q Λ Qᵀ，其中 Λ = diag(λ₁, ..., λₙ)，λ₁ ≥ ... ≥ λₙ &gt; 0 是 A 的特征值。做换元 z = Qᵀθ（旋转到特征向量坐标系），loss 变成完全解耦的形式：</p>
 
 <div class="eq">L = Σᵢ (1/2) λᵢ zᵢ²</div>
 
@@ -239,15 +73,15 @@ a:hover{color:var(--plum)}
 
 <h3 class="sub"><span class="tag">洞察</span> 条件数是曲率差异的量化</h3>
 
-<p>要让所有方向都稳定（不发散），必须对每个 i 都有 |1 - η λᵢ| < 1，最严苛的约束来自最大特征值 λ_max：</p>
+<p>要让所有方向都稳定（不发散），必须对每个 i 都有 |1 - η λᵢ| &lt; 1，最严苛的约束来自最大特征值 λ_max：</p>
 
-<div class="eq">η < 2 / λ_max</div>
+<div class="eq">η &lt; 2 / λ_max</div>
 
 <p>取临界可用的 η ≈ 1/λ_max，再看曲率最小的方向 λ_min，它的收敛速率是：</p>
 
 <div class="eq">|1 - η λ_min| = 1 - 1/κ,   其中 κ = λ_max / λ_min</div>
 
-<p>这个比值 κ 就是<strong>条件数</strong>。当 κ >> 1（病态），这个速率趋近于 1 ——也就是说最平坦方向<em>几乎不前进</em>。要让它收敛到 ε 精度，需要的迭代步数量级是 <span class="highlight">O(κ)</span>。</p>
+<p>这个比值 κ 就是<strong>条件数</strong>。当 κ &gt;&gt; 1（病态），这个速率趋近于 1 ——也就是说最平坦方向<em>几乎不前进</em>。要让它收敛到 ε 精度，需要的迭代步数量级是 <span class="highlight">O(κ)</span>。</p>
 
 <div class="critical">
 条件数有多大，收敛就有多慢 ——这是 SGD 在病态问题上的根本天花板，无法通过调整单一学习率来克服。
@@ -274,17 +108,16 @@ a:hover{color:var(--plum)}
 
 <p>用户之前的疑问：如果把 η 调小到远小于 1/λ_max，短轴振荡会消失，但代价是什么？</p>
 
-<p>假设改为 η = c/λ_max（c < 1），λ_min 方向的收敛速率变成：</p>
+<p>假设改为 η = c/λ_max（c &lt; 1），λ_min 方向的收敛速率变成：</p>
 
 <div class="eq">1 - c/κ</div>
 
 <p>达到 ε 精度需要的步数 ~ O(κ/c)——<strong>比原来的 O(κ) 还要差 1/c 倍</strong>。这不是"打平"，而是<em>放大了</em>病态曲率的代价。单纯调小 η 这一个旋钮，在病态问题上是个"死局"——振荡和龟速是同一个问题的两个面，缩小 η 只是把左手的问题挪给了右手。这也是为什么后续的方法不是去"调 η"，而是要从根本上改造优化算法的结构。</p>
 
 </section>
-
 <!-- ==================== PART 2 ==================== -->
 <section id="p2">
-<div class="sec-head"><div class="sec-num">2</div><h2>动量法与 NAG 的加速机制</h2></div>
+<div class="sec-head"><div class="sec-num">2</div><h2 data-outline="p2">动量法与 NAG 的加速机制</h2></div>
 <p class="sec-lead">如何用时间维度的平滑，打破空间维度上的曲率矛盾？</p>
 
 <h3 class="sub"><span class="tag">引入</span> 从梯度序列的符号模式出发</h3>
@@ -404,10 +237,9 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 <p>它们是正交的两个问题，两条不同的解决路线，后面会在 Adam 里被同时使用。</p>
 
 </section>
-
 <!-- ==================== PART 3 ==================== -->
 <section id="p3">
-<div class="sec-head"><div class="sec-num">3</div><h2>从 AdaGrad 到 Adam 的自适应演进</h2></div>
+<div class="sec-head"><div class="sec-num">3</div><h2 data-outline="p3">从 AdaGrad 到 Adam 的自适应演进</h2></div>
 <p class="sec-lead">如何用梯度的量级，间接估计参数的曲率？</p>
 
 <h3 class="sub"><span class="tag">引入</span> 梯度大小与曲率的关联</h3>
@@ -518,10 +350,9 @@ v̂ₜ = vₜ / (1-β₂ᵗ)</div>
 </div>
 
 </section>
-
 <!-- ==================== PART 4 ==================== -->
 <section id="p4">
-<div class="sec-head"><div class="sec-num">4</div><h2>AdamW：权重衰减的正确打开方式</h2></div>
+<div class="sec-head"><div class="sec-num">4</div><h2 data-outline="p4">AdamW：权重衰减的正确打开方式</h2></div>
 <p class="sec-lead">为什么直接用 L2 正则在 Adam 里会"病态缩放"？</p>
 
 <h3 class="sub"><span class="tag">背景</span> L2 正则与权重衰减在 SGD 中的等价性</h3>
@@ -566,19 +397,19 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 
 <p>对于这个高曲率参数，分母很大，实际衰减反而被<strong>压缩得很小</strong>。这是个灾难：梯度本身就在频繁大幅更新这个参数，更应该被约束，结果 L2 正则在这里形同虚设。
 
-<div class="critical">
+</p><div class="critical">
 病态缩放的本质：L2 梯度项被 Adam 的二阶矩无意间按梯度历史倒过来重新分配了力度——高曲率参数（应该被狠狠约束）衰减反而最弱，低曲率参数衰减反而最强，完全反了。
-</div></p>
+</div>
 
 <p><strong>反过来，对于梯度小的参数，vᵢ,ₜ 小，有效学习率大，实际权重衰减反而被放大</strong>——完全反了。这就是大纲里说的<span class="highlight">病态缩放</span>：同一个 λ，被 Adam 的二阶矩"无意间按梯度历史倒过来"重新分配了力度。</p>
 
 <div class="note">
-  <strong>📌 数学精确表述：</strong> SGD 下等价成立的条件是所有参数维度的学习率系数都是统一的常数 η。Adam 中每个参数的有效系数是 η/√v̂ᵢ,ₜ，各不相同。L2 梯度被混进 gₜ 后，经历了这个"除以 √v̂ᵢ,ₜ"的逐参数缩放，所以等价性被破坏。这个问题在 2017 年 Loshchilov & Hutter 的论文里被精确分析。
+  <strong>📌 数学精确表述：</strong> SGD 下等价成立的条件是所有参数维度的学习率系数都是统一的常数 η。Adam 中每个参数的有效系数是 η/√v̂ᵢ,ₜ，各不相同。L2 梯度被混进 gₜ 后，经历了这个"除以 √v̂ᵢ,ₜ"的逐参数缩放，所以等价性被破坏。这个问题在 2017 年 Loshchilov &amp; Hutter 的论文里被精确分析。
 </div>
 
 <h3 class="sub"><span class="tag">解法</span> AdamW：把权重衰减从梯度里解耦出来</h3>
 
-<p>Loshchilov & Hutter 的洞见很直接：既然问题的根源是权重衰减项被卷进了自适应缩放，那就把它从梯度里抽出来，绕过 Adam 的二阶矩处理，直接在最终参数更新上单独施加。</p>
+<p>Loshchilov &amp; Hutter 的洞见很直接：既然问题的根源是权重衰减项被卷进了自适应缩放，那就把它从梯度里抽出来，绕过 Adam 的二阶矩处理，直接在最终参数更新上单独施加。</p>
 
 <div class="eq">gₜ = ∇L_task(θₜ)            （只有任务梯度，没有 L2 项）
 mₜ = β₁mₜ₋₁ + (1-β₁)gₜ
@@ -595,7 +426,7 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 
 <h3 class="sub"><span class="tag">实践</span> 为什么 AdamW 标志了一个转折点</h3>
 
-<p>AdamW 的论文（Loshchilov & Hutter 2017，后来发表在 ICLR 2019）看似是个小修正，实际影响深远：</p>
+<p>AdamW 的论文（Loshchilov &amp; Hutter 2017，后来发表在 ICLR 2019）看似是个小修正，实际影响深远：</p>
 
 <ul>
   <li><strong>标准化了大模型训练的做法。</strong> 发表后，GPT、BERT、LLaMA 等几乎所有主流预训练都采用 AdamW。这不仅是因为正则化效果更好，还有一个副产品：</li>
@@ -606,10 +437,9 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 <p>这也是为什么大纲把它标为"考点 4：核心推导"——不只是技术细节，而是深度学习优化实践向现代范式的一个关键转折。</p>
 
 </section>
-
 <!-- ==================== PART 5 ==================== -->
 <section id="p5">
-<div class="sec-head"><div class="sec-num">5</div><h2>Optimizer State 的存储与精度账本</h2></div>
+<div class="sec-head"><div class="sec-num">5</div><h2 data-outline="p5">Optimizer State 的存储与精度账本</h2></div>
 <p class="sec-lead">优化器状态吃掉了多少显存？为什么一定要用 FP32？</p>
 
 <h3 class="sub"><span class="tag">目录</span> AdamW 维护的三类状态</h3>
@@ -752,9 +582,8 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
 </div>
 
 </section>
-
 <section id="muon">
-<div class="sec-head"><div class="sec-num">6</div><h2>Muon：从逐元素缩放到矩阵正交化</h2></div>
+<div class="sec-head"><div class="sec-num">6</div><h2 data-outline="muon">Muon：从逐元素缩放到矩阵正交化</h2></div>
 <p>Muon 的名字来自 <b>M</b>oment<b>u</b>m <b>O</b>rthogonalized by <b>N</b>ewton–Schulz。它先用动量平滑各步梯度，再调整矩阵中不同方向的更新强度。</p>
 
 <h3 class="sub"><span class="tag">动机</span> 为什么已经有了 AdamW，还要看矩阵的形状？</h3>
@@ -785,7 +614,7 @@ k = 0, …, 4　　Oₜ = X₅</div>
 
 <h3 class="sub"><span class="tag">算例</span> 五步后，哪些方向被拉平了？</h3>
 <p>取一个对角矩阵，主对角线为 (1, 0.1, 0.001, 0)。先整体归一化，再逐个代入上面的多项式五次。下表按高精度计算并四舍五入。</p>
-<table class="spectrum">
+<div class="note-table"><table class="spectrum">
 <thead><tr><th>原始奇异值</th><th>五步近似</th><th>理想目标</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>0.702</td><td>1</td></tr>
@@ -793,7 +622,7 @@ k = 0, …, 4　　Oₜ = X₅</div>
 <tr><td>0.001</td><td>0.468</td><td>1</td></tr>
 <tr><td>0</td><td>0</td><td>0</td></tr>
 </tbody></table>
-<div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
+</div><div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
 
 <h3 class="sub"><span class="tag">实践</span> Muon 和 AdamW 怎么分工？</h3>
 <p>以 <code>MuonWithAuxAdam</code> 为例，先按层的用途分组，再检查参数维度。以下是 Transformer 中常用的分法。</p>
@@ -805,8 +634,12 @@ k = 0, …, 4　　Oₜ = X₅</div>
 <div class="note"><strong>实现检查。</strong>如果 Embedding 和 LM Head 共享权重，同一参数只加入一次。检查所有可训练参数都属于且仅属于一个参数组。</div>
 <a href="#contents">↑ 返回本篇目录</a>
 </section>
-
-</div><!-- end .wrap -->
+      <p class="reader-bridge">优化器还得保存动量、二阶矩等状态。下一篇用这份显存账单引出数据并行、梯度通信与状态分片。</p>
+    </article>
+    <nav class="chapter-links" id="chapter-links" aria-label="前后篇"></nav>
+  </main>
+</div>
+<script src="../track.js"></script>
 
 </body>
 </html>

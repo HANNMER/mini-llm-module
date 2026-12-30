@@ -1,347 +1,54 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>大模型推理与部署原理讲义｜从 GPU 硬件到 vLLM / SGLang</title>
-
-
-
-<style>
-:root{
-  --paper:#F7F8FA;
-  --panel:#FFFFFF;
-  --ink:#171A21;
-  --ink-soft:#4D5668;
-  --ink-faint:#828C9E;
-  --rule:#DDE2EA;
-  --indigo:#264270;
-  --indigo-soft:#EDF2FA;
-  --teal:#0E686B;
-  --teal-soft:#EAF6F6;
-  --amber:#966200;
-  --amber-soft:#FDF6E7;
-  --rose:#983846;
-  --rose-soft:#FCF0F2;
-  --green:#1E6B47;
-  --green-soft:#ECF7F1;
-  --code-bg:#EFF2F6;
-  --svg-bg:#FAFBFD;
-  --serif:"Noto Serif SC","Source Serif 4",Georgia,serif;
-  --sans:"Noto Sans SC",-apple-system,"Segoe UI","PingFang SC",system-ui,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --paper:#10131A; --panel:#171B24; --ink:#E6EAF2; --ink-soft:#A2ACBE;
-    --ink-faint:#6F7A8F; --rule:#283040; --indigo:#8CB2F0; --indigo-soft:#1D273A;
-    --teal:#5EC7CA; --teal-soft:#162C2E; --amber:#E3B341; --amber-soft:#2D2514;
-    --rose:#E68A96; --rose-soft:#2E1B1F; --green:#5BC491; --green-soft:#162B22;
-    --code-bg:#1D222D; --svg-bg:#141821;
-  }
-}
-:root[data-theme="dark"]{
-  --paper:#10131A; --panel:#171B24; --ink:#E6EAF2; --ink-soft:#A2ACBE;
-  --ink-faint:#6F7A8F; --rule:#283040; --indigo:#8CB2F0; --indigo-soft:#1D273A;
-  --teal:#5EC7CA; --teal-soft:#162C2E; --amber:#E3B341; --amber-soft:#2D2514;
-  --rose:#E68A96; --rose-soft:#2E1B1F; --green:#5BC491; --green-soft:#162B22;
-  --code-bg:#1D222D; --svg-bg:#141821;
-}
-
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{
-  margin:0;
-  background:var(--paper);
-  color:var(--ink);
-  font-family:var(--sans);
-  font-size:16px;
-  line-height:1.84;
-  -webkit-font-smoothing:antialiased;
-}
-.topbar{
-  position:sticky; top:0; z-index:40;
-  backdrop-filter:blur(10px);
-  background:color-mix(in srgb, var(--paper) 88%, transparent);
-  border-bottom:1px solid var(--rule);
-}
-.topbar-inner{
-  max-width:960px; margin:0 auto; padding:10px 28px;
-  display:flex; align-items:center; justify-content:space-between; gap:16px;
-}
-.brand{
-  font:600 12px/1 var(--mono); letter-spacing:.1em; text-transform:uppercase;
-  color:var(--ink-soft); text-decoration:none;
-}
-.theme-btn{
-  border:1px solid var(--rule); background:var(--panel); color:var(--ink-soft);
-  border-radius:999px; padding:5px 12px; cursor:pointer;
-  font:500 12px/1.2 var(--mono); transition:.18s;
-}
-.theme-btn:hover{color:var(--indigo); border-color:var(--indigo)}
-
-.wrap{max-width:960px; margin:0 auto; padding:48px 28px 104px}
-
-.cover{margin-bottom:34px; padding-bottom:28px; border-bottom:2px solid var(--ink)}
-.kicker{
-  font:600 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase;
-  color:var(--indigo); margin:0 0 14px;
-}
-h1{
-  font-family:var(--serif); font-weight:700;
-  font-size:clamp(28px, 4.2vw, 40px); line-height:1.25;
-  letter-spacing:-.02em; margin:0; text-wrap:balance;
-}
-.sub{
-  font-size:16px; color:var(--ink-soft); margin:16px 0 0; line-height:1.75; max-width:68ch;
-}
-.meta{
-  display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:20px;
-  font:500 12px/1.4 var(--mono); color:var(--ink-faint);
-}
-
-.preface{
-  background:var(--indigo-soft);
-  border:1px solid color-mix(in srgb, var(--indigo) 24%, transparent);
-  border-radius:10px; padding:20px 22px; margin:26px 0 28px;
-}
-.preface-title{
-  font:600 11.5px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase;
-  color:var(--indigo); margin:0 0 10px;
-}
-.preface p{margin:0; font-size:15.5px; line-height:1.8}
-.preface p + p{margin-top:8px}
-
-.toc{
-  border:1px solid var(--rule); border-radius:10px; background:var(--panel);
-  padding:20px 22px; margin:0 0 32px;
-}
-.toc h4{
-  margin:0 0 12px; font:600 11px/1 var(--mono); letter-spacing:.14em;
-  text-transform:uppercase; color:var(--ink-faint);
-}
-.toc ol{
-  margin:0; padding:0; list-style:none;
-  display:grid; grid-template-columns:1fr 1fr; gap:4px 24px;
-}
-.toc a{
-  display:flex; gap:10px; align-items:baseline; padding:6px 0;
-  color:var(--ink-soft); text-decoration:none; font-size:14px;
-  border-bottom:1px dashed transparent; transition:.18s;
-}
-.toc a:hover{color:var(--indigo); border-bottom-color:color-mix(in srgb, var(--indigo) 35%, transparent)}
-.toc .n{font:600 11px/1 var(--mono); color:var(--indigo); min-width:34px}
-
-section{margin-top:60px; scroll-margin-top:68px}
-.chap-head{
-  display:flex; align-items:baseline; gap:12px;
-  padding-bottom:10px; border-bottom:1px solid var(--rule); margin-bottom:18px;
-}
-.chap-num{
-  font:600 11px/1 var(--mono); color:var(--indigo);
-  background:var(--indigo-soft); border:1px solid color-mix(in srgb, var(--indigo) 24%, transparent);
-  border-radius:5px; padding:5px 8px; flex:none; letter-spacing:.06em;
-}
-h2{
-  font-family:var(--serif); font-size:24px; font-weight:700;
-  line-height:1.35; letter-spacing:-.015em; margin:0;
-}
-h3{
-  font-family:var(--serif); font-size:18.5px; font-weight:700;
-  line-height:1.45; margin:34px 0 12px; color:var(--ink);
-}
-h3 .sec-id{
-  font:600 13px/1 var(--mono); color:var(--indigo); margin-right:8px;
-}
-p{margin:0 0 14px}
-ul,ol{margin:8px 0 16px; padding-left:1.35rem}
-li{margin:6px 0}
-strong{font-weight:680}
-code{
-  font-family:var(--mono); font-size:.87em;
-  background:var(--code-bg); padding:2px 6px; border-radius:4px;
-}
-pre{
-  overflow-x:auto; background:var(--code-bg); border:1px solid var(--rule);
-  border-radius:8px; padding:14px 16px; margin:16px 0 20px;
-  font:13.5px/1.65 var(--mono);
-}
-pre code{background:none; padding:0; font-size:inherit}
-
-/* Textbook semantic blocks */
-.def-box{
-  border:1px solid color-mix(in srgb, var(--indigo) 28%, var(--rule));
-  border-left:4px solid var(--indigo);
-  background:var(--indigo-soft);
-  border-radius:0 9px 9px 0;
-  padding:15px 18px; margin:18px 0 22px;
-}
-.def-box .box-label{
-  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--indigo); margin:0 0 8px; display:block;
-}
-.def-box p:last-child, .def-box ul:last-child{margin-bottom:0}
-
-.pitfall{
-  border:1px solid color-mix(in srgb, var(--amber) 34%, var(--rule));
-  border-left:4px solid var(--amber);
-  background:var(--amber-soft);
-  border-radius:0 9px 9px 0;
-  padding:15px 18px; margin:18px 0 22px;
-}
-.pitfall .box-label{
-  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--amber); margin:0 0 8px; display:block;
-}
-.pitfall p:last-child, .pitfall ul:last-child{margin-bottom:0}
-
-.key-box{
-  border:1px solid color-mix(in srgb, var(--teal) 30%, var(--rule));
-  border-left:4px solid var(--teal);
-  background:var(--teal-soft);
-  border-radius:0 9px 9px 0;
-  padding:15px 18px; margin:18px 0 22px;
-}
-.key-box .box-label{
-  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--teal); margin:0 0 8px; display:block;
-}
-.key-box p:last-child, .key-box ul:last-child{margin-bottom:0}
-
-.takeaway{
-  border:1px solid color-mix(in srgb, var(--green) 30%, var(--rule));
-  border-left:4px solid var(--green);
-  background:var(--green-soft);
-  border-radius:0 9px 9px 0;
-  padding:15px 18px; margin:20px 0 22px;
-}
-.takeaway .box-label{
-  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--green); margin:0 0 8px; display:block;
-}
-.takeaway p:last-child, .takeaway ul:last-child{margin-bottom:0}
-
-.theorem{
-  background:var(--panel); border:1px solid var(--rule);
-  border-top:3px solid var(--indigo); border-radius:8px;
-  padding:18px 20px; margin:18px 0 22px; overflow-x:auto;
-}
-.theorem .thm-title{
-  font:700 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--indigo); margin:0 0 10px; display:block;
-}
-.theorem p{font-size:14.8px; color:var(--ink-soft); margin:7px 0}
-.theorem mjx-container[display="true"]{margin:.85em 0 !important}
-
-.diagram-card{
-  background:var(--panel); border:1px solid var(--rule); border-radius:10px;
-  padding:16px 18px; margin:20px 0 24px; overflow-x:auto;
-}
-.diagram-card svg{display:block; width:100%; height:auto; max-width:860px; margin:0 auto}
-.diagram-cap{
-  text-align:center; font-size:13px; color:var(--ink-faint); margin-top:10px;
-}
-
-.grid-2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:18px 0 22px}
-.card{
-  background:var(--panel); border:1px solid var(--rule); border-radius:9px; padding:16px 18px;
-}
-.card h4{margin:0 0 8px; font-size:15.5px; color:var(--indigo)}
-.card p:last-child, .card ul:last-child{margin-bottom:0}
-
-table{
-  width:100%; border-collapse:collapse; margin:18px 0 24px;
-  font-size:14px; background:var(--panel); border:1px solid var(--rule); border-radius:8px; overflow:hidden;
-}
-th, td{border-bottom:1px solid var(--rule); padding:10px 13px; text-align:left; vertical-align:top}
-th{background:var(--code-bg); font-weight:650; color:var(--ink)}
-tr:last-child td{border-bottom:none}
-
-.hl{
-  background:color-mix(in srgb, var(--amber) 18%, transparent);
-  padding:1px 5px; border-radius:4px; font-weight:650;
-}
-.pill{
-  display:inline-block; font:600 11px/1.2 var(--mono);
-  padding:3px 7px; border-radius:999px;
-  background:var(--indigo-soft); color:var(--indigo);
-}
-
-footer{
-  margin-top:64px; padding-top:22px; border-top:1px solid var(--rule);
-  color:var(--ink-faint); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;
-}
-
-@media (max-width:700px){
-  .wrap{padding:32px 18px 72px}
-  .toc ol, .grid-2{grid-template-columns:1fr}
-  .topbar-inner{padding:10px 18px}
-}
-</style>
-<script>
-window.MathJax = {
-  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
-  chtml: { matchFontHeight: false }
-};
-</script>
-<script defer src="tex-svg.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大模型推理与部署 · Voyager</title>
+  <link rel="stylesheet" href="../track.css">
+  <link rel="stylesheet" href="reader.css">
 </head>
-<body><style>
- .return-link{display:inline-block!important;background:#12151a;color:#f2d29a!important;font:14px/1.6 sans-serif!important;padding:10px 18px;margin:12px;border-radius:25px;text-decoration:none}
- mjx-container[display=true],pre,math[display=block]{max-width:100%;overflow-x:auto}
- @media(max-width:740px){table{display:block;overflow:auto}body{overflow-wrap:anywhere}figure{max-width:100%}}
- </style><a class="return-link" href="../index.html#notes">←　学习笔记</a>
-
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="#top">LLM Inference Textbook · Volume I</a>
-    <button class="theme-btn" id="themeToggle" type="button">切换明/暗主题</button>
-  </div>
+<body data-chapter="llm-inference-deployment-notes" id="top">
+<a class="skip-link" href="#article">跳到正文</a>
+<header class="reader-bar">
+  <nav aria-label="全站导航">
+    <a class="reader-brand" href="../index.html#home">HANNMER</a>
+    <a href="../index.html#notes">学习航线</a>
+    <a href="../index.html#journey">个人经历</a>
+  </nav>
 </header>
-
-<main class="wrap" id="top">
-
-  <div class="cover">
-    <p class="kicker">Systems for Large Language Models · Structured Textbook</p>
-    <h1>大模型推理与部署原理讲义</h1>
-    <p class="sub">按照“硬件物理约束 → 自回归执行模型 → 算子与显存优化 → 调度与流水线 → 缓存与解码算法 → 多卡并行 → 工程选型”的严格逻辑顺序编排，系统建立现代大模型推理引擎（vLLM / SGLang）的完整知识体系。</p>
-    <div class="meta">
-      <span>版本：2026-12-17</span>
-      <span>硬件参照：NVIDIA L20 (46 GB HBM · ~864 GB/s · ~119 TFLOPS FP16/BF16)</span>
-      <span>前置要求：零基础起步，按章节逐层递进</span>
-    </div>
-  </div>
-
-  <div class="preface">
+<div class="reader-layout">
+  <details class="reader-panel reader-route">
+    <summary>航线目录</summary>
+    <nav id="route-list" aria-label="航线目录"></nav>
+  </details>
+  <details class="reader-panel reader-outline" id="contents">
+    <summary>本文目录</summary>
+    <nav aria-label="本文目录"><ol id="outline-list"></ol></nav>
+  </details>
+  <main class="reader-body" id="article">
+    <header class="reader-cover">
+      <p class="track-label">05 / 推理与部署</p>
+      <h1>大模型推理与部署</h1>
+      <p class="reader-lede">从 GPU 访存和 Prefill / Decode 的差异出发，理解算子、缓存、调度和多卡并行如何影响推理服务。</p>
+    </header>
+    <article class="note-article">
+<p class="reader-bridge">从 <a href="week2-3.html#s5">GQA 与 KV 头数</a> 到 KV Cache，同一个模型结构决定了推理时每条请求要保存、重读多少数据。以下以 NVIDIA L20 为硬件示例。</p>
+<div class="preface">
     <div class="preface-title">全书核心脉络</div>
     <p>现代大模型推理引擎的所有优化，都沿着<strong>两条底层物理主轴</strong>展开：一是<strong>算子与显存层</strong>（减少 GPU 内部 HBM ↔ SRAM 搬运、消灭 HBM 碎片以容纳更大并发），二是<strong>调度与缓存层</strong>（消灭批处理空等、长短请求卡顿、CPU 同步气泡以及重复前缀与固定语法骨架的无效计算）。</p>
     <p>当单卡容量或带宽触顶时，再叠加<strong>多卡并行层</strong>（DP / TP / EP / PP）。每一项机制都不是孤立技巧，而是上一层物理约束的自然推论。</p>
   </div>
-
-  <nav class="toc">
-    <h4>目录 · Contents</h4>
-    <ol>
-      <li><a href="#ch1"><span class="n">Ch 1</span>GPU 硬件架构与执行模型（HBM / SRAM / Kernel）</a></li>
-      <li><a href="#ch2"><span class="n">Ch 2</span>大模型自回归推理：Prefill 与 Decode 两阶段</a></li>
-      <li><a href="#ch3"><span class="n">Ch 3</span>算子与显存层优化：FlashAttention 与 PagedAttention</a></li>
-      <li><a href="#ch4"><span class="n">Ch 4</span>调度与流水线：Continuous Batching、Chunked Prefill 与异步重叠</a></li>
-      <li><a href="#ch5"><span class="n">Ch 5</span>缓存与解码算法：vLLM vs SGLang 核心底层机制</a></li>
-      <li><a href="#ch6"><span class="n">Ch 6</span>多卡分布式推理并行：DP、TP、EP 与 PP</a></li>
-      <li><a href="#ch7"><span class="n">Ch 7</span>全景总表、引擎选型与 vLLM 参数映射</a></li>
-    </ol>
-  </nav>
-
-  <!-- ==================== CHAPTER 1 ==================== -->
-  <section id="ch1">
+<!-- ==================== CHAPTER 1 ==================== -->
+<section id="ch1">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 1</span>
-      <h2>GPU 硬件架构与执行模型</h2>
+      <h2 data-outline="ch1">GPU 硬件架构与执行模型</h2>
     </div>
 
     <h3><span class="sec-id">1.1</span>GPU 内部存储与计算层级</h3>
     <p>理解推理性能的第一步，是看清一张 NVIDIA GPU 内部真实的硬件分工。GPU 的内部结构与普通计算机完全同构，由以下 4 个核心物理部件组成：</p>
 
-    <table>
+    <div class="note-table"><table>
       <thead>
         <tr>
           <th style="width:22%">GPU 内部部件</th>
@@ -373,7 +80,7 @@ window.MathJax = {
       </tbody>
     </table>
 
-    <div class="pitfall">
+    </div><div class="pitfall">
       <span class="box-label">核心易错辨析 · 物理位置与真实瓶颈</span>
       <ul>
         <li><strong>瓶颈不在 CPU ↔ GPU 之间</strong>：在线服务启动后，模型权重与 KV Cache 均常驻 GPU HBM；每次请求经由 PCIe 传入 GPU 的仅是几 KB 的 Token 编号。<strong>真正卡住性能的，是 GPU 内部 HBM 经显存总线到 SRAM 的数据搬运。</strong></li>
@@ -382,41 +89,41 @@ window.MathJax = {
     </div>
 
     <div class="diagram-card">
-      <svg viewBox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GPU HBM SRAM Tensor Core 数据流图">
-        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"/>
-        <rect x="26" y="24" width="248" height="196" rx="10" fill="var(--indigo-soft)" stroke="var(--indigo)" stroke-width="1.6"/>
+      <svg viewbox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GPU HBM SRAM Tensor Core 数据流图">
+        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"></rect>
+        <rect x="26" y="24" width="248" height="196" rx="10" fill="var(--indigo-soft)" stroke="var(--indigo)" stroke-width="1.6"></rect>
         <text x="150" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">HBM 显存 (46 GB)</text>
         <text x="150" y="68" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">GPU 唯一大容量内存（无计算电路）</text>
-        <rect x="44" y="84" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <rect x="44" y="84" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"></rect>
         <text x="150" y="105" text-anchor="middle" font-size="12.5" fill="var(--ink)">1. 模型权重 Weights（静态常驻）</text>
-        <rect x="44" y="126" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <rect x="44" y="126" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"></rect>
         <text x="150" y="147" text-anchor="middle" font-size="12.5" fill="var(--ink)">2. KV Cache（单请求期常驻）</text>
-        <rect x="44" y="168" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"/>
+        <rect x="44" y="168" width="212" height="34" rx="6" fill="var(--panel)" stroke="var(--rule)"></rect>
         <text x="150" y="189" text-anchor="middle" font-size="12.5" fill="var(--ink)">3. 激活值 Activations（跨 Kernel 暂存）</text>
 
-        <line x1="284" y1="104" x2="404" y2="104" stroke="var(--rose)" stroke-width="2.4"/>
-        <polygon points="404,98 416,104 404,110" fill="var(--rose)"/>
-        <line x1="416" y1="142" x2="296" y2="142" stroke="var(--indigo)" stroke-width="2.4"/>
-        <polygon points="296,136 284,142 296,148" fill="var(--indigo)"/>
+        <line x1="284" y1="104" x2="404" y2="104" stroke="var(--rose)" stroke-width="2.4"></line>
+        <polygon points="404,98 416,104 404,110" fill="var(--rose)"></polygon>
+        <line x1="416" y1="142" x2="296" y2="142" stroke="var(--indigo)" stroke-width="2.4"></line>
+        <polygon points="296,136 284,142 296,148" fill="var(--indigo)"></polygon>
         <text x="350" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rose)">显存总线 ~864 GB/s</text>
         <text x="350" y="127" text-anchor="middle" font-size="11" fill="var(--ink-soft)">核心访存瓶颈</text>
         <text x="350" y="162" text-anchor="middle" font-size="11" fill="var(--indigo)">Kernel 结束必须写回</text>
 
-        <rect x="426" y="24" width="388" height="196" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+        <rect x="426" y="24" width="388" height="196" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"></rect>
         <text x="620" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="var(--teal)">GPU 芯片内部（执行 1 个 CUDA Kernel）</text>
 
-        <rect x="448" y="74" width="146" height="122" rx="8" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <rect x="448" y="74" width="146" height="122" rx="8" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"></rect>
         <text x="521" y="102" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--ink)">SRAM 片上缓存</text>
         <text x="521" y="122" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">几十 MB · 十几 TB/s</text>
         <text x="521" y="148" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">暂存当前小块 Tile</text>
         <text x="521" y="170" text-anchor="middle" font-size="11" fill="var(--rose)">Kernel 结束即清空</text>
 
-        <line x1="600" y1="122" x2="646" y2="122" stroke="var(--teal)" stroke-width="2.2"/>
-        <polygon points="646,117 656,122 646,127" fill="var(--teal)"/>
-        <line x1="656" y1="148" x2="610" y2="148" stroke="var(--teal)" stroke-width="2.2"/>
-        <polygon points="610,143 600,148 610,153" fill="var(--teal)"/>
+        <line x1="600" y1="122" x2="646" y2="122" stroke="var(--teal)" stroke-width="2.2"></line>
+        <polygon points="646,117 656,122 646,127" fill="var(--teal)"></polygon>
+        <line x1="656" y1="148" x2="610" y2="148" stroke="var(--teal)" stroke-width="2.2"></line>
+        <polygon points="610,143 600,148 610,153" fill="var(--teal)"></polygon>
 
-        <rect x="662" y="74" width="132" height="122" rx="8" fill="var(--panel)" stroke="var(--green)" stroke-width="1.4"/>
+        <rect x="662" y="74" width="132" height="122" rx="8" fill="var(--panel)" stroke="var(--green)" stroke-width="1.4"></rect>
         <text x="728" y="106" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--green)">Tensor Core</text>
         <text x="728" y="128" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">矩阵乘加核心</text>
         <text x="728" y="150" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">~119 TFLOPS</text>
@@ -455,12 +162,11 @@ window.MathJax = {
       </div>
     </div>
   </section>
-
-  <!-- ==================== CHAPTER 2 ==================== -->
-  <section id="ch2">
+<!-- ==================== CHAPTER 2 ==================== -->
+<section id="ch2">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 2</span>
-      <h2>大模型自回归推理：Prefill 与 Decode</h2>
+      <h2 data-outline="ch2">大模型自回归推理：Prefill 与 Decode</h2>
     </div>
 
     <h3><span class="sec-id">2.1</span>自回归生成与 KV Cache 的数学由来</h3>
@@ -475,59 +181,59 @@ window.MathJax = {
     <p>引入 KV Cache 后，一次完整生成任务分裂为物理特征迥异的两个阶段。以下追踪 <strong>1 个 Transformer 层</strong>（设隐藏维度 \(H=4096\)）的三类主力算子（<strong>算子 1：QKV 线性投影 → 算子 2：Attention → 算子 3：输出投影与 MLP</strong>）：</p>
 
     <div class="diagram-card">
-      <svg viewBox="0 0 840 285" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prefill 与 Decode 逐算子矩阵形状对比">
-        <rect x="0" y="0" width="840" height="285" rx="8" fill="var(--svg-bg)"/>
+      <svg viewbox="0 0 840 285" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prefill 与 Decode 逐算子矩阵形状对比">
+        <rect x="0" y="0" width="840" height="285" rx="8" fill="var(--svg-bg)"></rect>
 
-        <rect x="20" y="18" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
-        <rect x="20" y="18" width="132" height="118" rx="9" fill="var(--indigo-soft)"/>
+        <rect x="20" y="18" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"></rect>
+        <rect x="20" y="18" width="132" height="118" rx="9" fill="var(--indigo-soft)"></rect>
         <text x="86" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">Prefill 阶段</text>
         <text x="86" y="84" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">每请求执行 1 次</text>
         <text x="86" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="var(--indigo)">Compute-bound</text>
 
-        <rect x="172" y="40" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="172" y="40" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="261" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 1：QKV 投影</text>
         <text x="261" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">X[1000,4096] @ W</text>
         <text x="261" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">K,V 写入 HBM KV Cache</text>
 
-        <line x1="354" y1="77" x2="380" y2="77" stroke="var(--ink-faint)" stroke-width="2"/>
-        <polygon points="380,72 390,77 380,82" fill="var(--ink-faint)"/>
+        <line x1="354" y1="77" x2="380" y2="77" stroke="var(--ink-faint)" stroke-width="2"></line>
+        <polygon points="380,72 390,77 380,82" fill="var(--ink-faint)"></polygon>
 
-        <rect x="394" y="40" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="394" y="40" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="491" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 2：Attention</text>
         <text x="491" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">S=QKᵀ [1000×1000]</text>
         <text x="491" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">FlashAttention 主战场</text>
 
-        <line x1="592" y1="77" x2="618" y2="77" stroke="var(--ink-faint)" stroke-width="2"/>
-        <polygon points="618,72 628,77 618,82" fill="var(--ink-faint)"/>
+        <line x1="592" y1="77" x2="618" y2="77" stroke="var(--ink-faint)" stroke-width="2"></line>
+        <polygon points="618,72 628,77 618,82" fill="var(--ink-faint)"></polygon>
 
-        <rect x="632" y="40" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="632" y="40" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="717" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 3：O 投影 + MLP</text>
         <text x="717" y="80" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">O[1000,4096] @ W</text>
         <text x="717" y="100" text-anchor="middle" font-size="11" fill="var(--ink-soft)">末层产出第 1 个 Token</text>
 
-        <rect x="20" y="150" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--rose)" stroke-width="1.4"/>
-        <rect x="20" y="150" width="132" height="118" rx="9" fill="var(--rose-soft)"/>
+        <rect x="20" y="150" width="800" height="118" rx="9" fill="var(--panel)" stroke="var(--rose)" stroke-width="1.4"></rect>
+        <rect x="20" y="150" width="132" height="118" rx="9" fill="var(--rose-soft)"></rect>
         <text x="86" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="var(--rose)">Decode 阶段</text>
         <text x="86" y="216" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">每吐 1 字执行 1 次</text>
         <text x="86" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="var(--rose)">Memory-bound</text>
 
-        <rect x="172" y="172" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="172" y="172" width="178" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="261" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 1：QKV 投影</text>
         <text x="261" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">x[1,4096] @ W(全量!)</text>
         <text x="261" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">k,v 追加至 KV Cache 末尾</text>
 
-        <line x1="354" y1="209" x2="380" y2="209" stroke="var(--ink-faint)" stroke-width="2"/>
-        <polygon points="380,204 390,209 380,214" fill="var(--ink-faint)"/>
+        <line x1="354" y1="209" x2="380" y2="209" stroke="var(--ink-faint)" stroke-width="2"></line>
+        <polygon points="380,204 390,209 380,214" fill="var(--ink-faint)"></polygon>
 
-        <rect x="394" y="172" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="394" y="172" width="194" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="491" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 2：Attention</text>
         <text x="491" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">q[1,4096] × K_all[1001]</text>
         <text x="491" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">查 Block Table 读分页 KV</text>
 
-        <line x1="592" y1="209" x2="618" y2="209" stroke="var(--ink-faint)" stroke-width="2"/>
-        <polygon points="618,204 628,209 618,214" fill="var(--ink-faint)"/>
+        <line x1="592" y1="209" x2="618" y2="209" stroke="var(--ink-faint)" stroke-width="2"></line>
+        <polygon points="618,204 628,209 618,214" fill="var(--ink-faint)"></polygon>
 
-        <rect x="632" y="172" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="632" y="172" width="170" height="74" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="717" y="193" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">算子 3：O 投影 + MLP</text>
         <text x="717" y="212" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">o[1,4096] @ W(全量!)</text>
         <text x="717" y="232" text-anchor="middle" font-size="11" fill="var(--ink-soft)">算力空转等待显存搬运</text>
@@ -549,12 +255,11 @@ window.MathJax = {
 
     <p><strong>引擎形态分界</strong>：YOLO / OCR 等传统视觉小模型属于<strong>无状态单步前向 DAG</strong>（输入→前向一次→输出，无跨步动态 KV Cache），因此适合使用 C++ 底层的 <strong>Triton Inference Server</strong>（配合 ONNX/TensorRT 与动态组批）追求极致低延迟；而大模型属于<strong>有状态、变长、多步自回归循环</strong>，必须由 <strong>vLLM / SGLang</strong> 专门接管动态显存池与步级调度。</p>
   </section>
-
-  <!-- ==================== CHAPTER 3 ==================== -->
-  <section id="ch3">
+<!-- ==================== CHAPTER 3 ==================== -->
+<section id="ch3">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 3</span>
-      <h2>算子与显存层优化：FlashAttention 与 PagedAttention</h2>
+      <h2 data-outline="ch3">算子与显存层优化：FlashAttention 与 PagedAttention</h2>
     </div>
 
     <p>在 Transformer 各层中，线性层（Linear / MLP）的普通矩阵乘法已被 NVIDIA 官方 <code>cuBLAS</code> 库压榨至接近硬件物理极限；现代推理引擎在算子与显存层的定制优化主战场，高度集中在 <strong>Attention 模块</strong>。</p>
@@ -564,9 +269,9 @@ window.MathJax = {
 
     <div class="theorem">
       <span class="thm-title">定理 3.1 · 相容分块矩阵乘法恒等式</span>
-      <p>设 \(A = (a_{ij}) \in \mathbb{R}^{m \times k}\)，\(B = (b_{ij}) \in \mathbb{R}^{k \times n}\)。任取整数 \(p\) 满足 \(1 \le p < k\)，将 \(A\) 按列、\(B\) 按行在位置 \(p\) 处作相容分块：</p>
+      <p>设 \(A = (a_{ij}) \in \mathbb{R}^{m \times k}\)，\(B = (b_{ij}) \in \mathbb{R}^{k \times n}\)。任取整数 \(p\) 满足 \(1 \le p &lt; k\)，将 \(A\) 按列、\(B\) 按行在位置 \(p\) 处作相容分块：</p>
       \[
-        A = \begin{bmatrix} A_{\text{左}} & A_{\text{右}} \end{bmatrix}, \quad
+        A = \begin{bmatrix} A_{\text{左}} &amp; A_{\text{右}} \end{bmatrix}, \quad
         B = \begin{bmatrix} B_{\text{上}} \\ B_{\text{下}} \end{bmatrix}
         \quad \Longrightarrow \quad
         AB = A_{\text{左}} B_{\text{上}} + A_{\text{右}} B_{\text{下}}
@@ -574,12 +279,12 @@ window.MathJax = {
       <p><strong>证明</strong>：先验同型性——\(A_{\text{左}}B_{\text{上}} \in \mathbb{R}^{m\times p}\cdot\mathbb{R}^{p\times n} = \mathbb{R}^{m\times n}\)，\(A_{\text{右}}B_{\text{下}} \in \mathbb{R}^{m\times(k-p)}\cdot\mathbb{R}^{(k-p)\times n} = \mathbb{R}^{m\times n}\)，故等式两端同为 \(m \times n\) 阶矩阵。对任意 \(1 \le i \le m,\ 1 \le j \le n\)：</p>
       \[
         \begin{aligned}
-        (AB)_{ij} &= \sum_{r=1}^{k} a_{ir} b_{rj}
-                   = \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{r=p+1}^{k} a_{ir} b_{rj} && \text{（实数加法结合律）} \\
-                  &= \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{s=1}^{k-p} a_{i,\, p+s}\, b_{p+s,\, j} && \text{（令 } s = r - p \text{）} \\
-                  &= \sum_{r=1}^{p} (A_{\text{左}})_{ir}(B_{\text{上}})_{rj} + \sum_{s=1}^{k-p} (A_{\text{右}})_{is}(B_{\text{下}})_{sj} && \text{（代入子块元素定义）} \\
-                  &= (A_{\text{左}} B_{\text{上}})_{ij} + (A_{\text{右}} B_{\text{下}})_{ij}
-                   = (A_{\text{左}} B_{\text{上}} + A_{\text{右}} B_{\text{下}})_{ij}. && \blacksquare
+        (AB)_{ij} &amp;= \sum_{r=1}^{k} a_{ir} b_{rj}
+                   = \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{r=p+1}^{k} a_{ir} b_{rj} &amp;&amp; \text{（实数加法结合律）} \\
+                  &amp;= \sum_{r=1}^{p} a_{ir} b_{rj} + \sum_{s=1}^{k-p} a_{i,\, p+s}\, b_{p+s,\, j} &amp;&amp; \text{（令 } s = r - p \text{）} \\
+                  &amp;= \sum_{r=1}^{p} (A_{\text{左}})_{ir}(B_{\text{上}})_{rj} + \sum_{s=1}^{k-p} (A_{\text{右}})_{is}(B_{\text{下}})_{sj} &amp;&amp; \text{（代入子块元素定义）} \\
+                  &amp;= (A_{\text{左}} B_{\text{上}})_{ij} + (A_{\text{右}} B_{\text{下}})_{ij}
+                   = (A_{\text{左}} B_{\text{上}} + A_{\text{右}} B_{\text{下}})_{ij}. &amp;&amp; \blacksquare
         \end{aligned}
       \]
       <p><strong>推论（\(T\) 块划分）</strong>：对任意满足 \(k = \sum_{t=1}^{T} k_t\) 的相容列行划分，恒有 \(AB = \sum_{t=1}^{T} A^{(t)} B^{(t)}\)。<strong>工程含义</strong>：计算左块时完全无需知道右块内容，也无需回头修正旧结果，直接 <code>+=</code> 累加即可。该定理既是单卡 SRAM 分块的基础，也是第 6 章张量并行（TP）的数学基石。</p>
@@ -626,12 +331,11 @@ window.MathJax = {
     </div>
     <p><strong>核心收益</strong>：单条请求的计算量并未改变，但 HBM 碎片率降至 <strong>4% 以下</strong>，同卡并发容量（Batch Size）成倍扩大，从而充分释放第 2.3 节 Batching 的吞吐红利。</p>
   </section>
-
-  <!-- ==================== CHAPTER 4 ==================== -->
-  <section id="ch4">
+<!-- ==================== CHAPTER 4 ==================== -->
+<section id="ch4">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 4</span>
-      <h2>调度与执行流水线优化</h2>
+      <h2 data-outline="ch4">调度与执行流水线优化</h2>
     </div>
 
     <h3><span class="sec-id">4.1</span>从 Static Batching 到 Continuous Batching</h3>
@@ -653,52 +357,52 @@ window.MathJax = {
     </div>
 
     <div class="diagram-card">
-      <svg viewBox="0 0 840 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PagedAttention 切空间 与 Chunked Prefill 切时间 对比">
-        <rect x="0" y="0" width="840" height="248" rx="8" fill="var(--svg-bg)"/>
+      <svg viewbox="0 0 840 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PagedAttention 切空间 与 Chunked Prefill 切时间 对比">
+        <rect x="0" y="0" width="840" height="248" rx="8" fill="var(--svg-bg)"></rect>
 
-        <rect x="18" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.5"/>
+        <rect x="18" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.5"></rect>
         <text x="214" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="var(--indigo)">PagedAttention = 切【空间】（HBM 显存）</text>
         <text x="214" y="63" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">解决 KV Cache 预分配碎片，扩大并发容量</text>
 
-        <rect x="36" y="80" width="144" height="128" rx="7" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="36" y="80" width="144" height="128" rx="7" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="108" y="101" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Block Table</text>
         <text x="108" y="124" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块0 → 物理#5</text>
         <text x="108" y="146" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块1 → 物理#88</text>
         <text x="108" y="168" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--indigo)">逻辑块2 → 物理#12</text>
         <text x="108" y="192" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">写满 16 Token 再领新块</text>
 
-        <line x1="184" y1="144" x2="216" y2="144" stroke="var(--indigo)" stroke-width="2"/>
-        <polygon points="216,139 226,144 216,149" fill="var(--indigo)"/>
+        <line x1="184" y1="144" x2="216" y2="144" stroke="var(--indigo)" stroke-width="2"></line>
+        <polygon points="216,139 226,144 216,149" fill="var(--indigo)"></polygon>
 
-        <rect x="230" y="80" width="162" height="128" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <rect x="230" y="80" width="162" height="128" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"></rect>
         <text x="311" y="101" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">HBM 物理块池</text>
-        <rect x="244" y="112" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="264" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#5</text>
-        <rect x="291" y="112" width="40" height="24" rx="4" fill="var(--panel)" stroke="var(--rule)"/><text x="311" y="128" text-anchor="middle" font-size="10.5" fill="var(--ink-faint)">空</text>
-        <rect x="338" y="112" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="358" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#12</text>
-        <rect x="244" y="144" width="40" height="24" rx="4" fill="var(--teal)"/><text x="264" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
-        <rect x="291" y="144" width="40" height="24" rx="4" fill="var(--indigo)"/><text x="311" y="160" text-anchor="middle" font-size="10.5" fill="#fff">#88</text>
-        <rect x="338" y="144" width="40" height="24" rx="4" fill="var(--teal)"/><text x="358" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
+        <rect x="244" y="112" width="40" height="24" rx="4" fill="var(--indigo)"></rect><text x="264" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#5</text>
+        <rect x="291" y="112" width="40" height="24" rx="4" fill="var(--panel)" stroke="var(--rule)"></rect><text x="311" y="128" text-anchor="middle" font-size="10.5" fill="var(--ink-faint)">空</text>
+        <rect x="338" y="112" width="40" height="24" rx="4" fill="var(--indigo)"></rect><text x="358" y="128" text-anchor="middle" font-size="10.5" fill="#fff">#12</text>
+        <rect x="244" y="144" width="40" height="24" rx="4" fill="var(--teal)"></rect><text x="264" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
+        <rect x="291" y="144" width="40" height="24" rx="4" fill="var(--indigo)"></rect><text x="311" y="160" text-anchor="middle" font-size="10.5" fill="#fff">#88</text>
+        <rect x="338" y="144" width="40" height="24" rx="4" fill="var(--teal)"></rect><text x="358" y="160" text-anchor="middle" font-size="10.5" fill="#fff">B</text>
         <text x="311" y="192" text-anchor="middle" font-size="10.5" fill="var(--ink-soft)">无需连续，碎片 &lt; 4%</text>
 
-        <rect x="430" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.5"/>
+        <rect x="430" y="18" width="392" height="212" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.5"></rect>
         <text x="626" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="var(--teal)">Chunked Prefill = 切【时间】（计算步）</text>
         <text x="626" y="63" text-anchor="middle" font-size="11.5" fill="var(--ink-soft)">限制单步输入矩阵总行数（如 512），平滑延迟</text>
 
-        <rect x="448" y="82" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="448" y="82" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="462" y="103" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">Step 1:</text>
-        <rect x="524" y="88" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <rect x="524" y="88" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"></rect>
         <text x="563" y="103" text-anchor="middle" font-size="10.5" fill="var(--rose)">B,C,D (3行)</text>
-        <rect x="610" y="88" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <rect x="610" y="88" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"></rect>
         <text x="701" y="103" text-anchor="middle" font-size="10.5" fill="var(--teal)">新请求 E 第 1~509 行</text>
 
-        <rect x="448" y="124" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="448" y="124" width="356" height="34" rx="6" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="462" y="145" font-size="11.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">Step 2:</text>
-        <rect x="524" y="130" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <rect x="524" y="130" width="78" height="22" rx="4" fill="var(--rose-soft)" stroke="var(--rose)"></rect>
         <text x="563" y="145" text-anchor="middle" font-size="10.5" fill="var(--rose)">B,C,D (3行)</text>
-        <rect x="610" y="130" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <rect x="610" y="130" width="182" height="22" rx="4" fill="var(--teal-soft)" stroke="var(--teal)"></rect>
         <text x="701" y="145" text-anchor="middle" font-size="10.5" fill="var(--teal)">新请求 E 第 510~1018 行</text>
 
-        <rect x="448" y="166" width="356" height="42" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <rect x="448" y="166" width="356" height="42" rx="6" fill="var(--green-soft)" stroke="var(--green)"></rect>
         <text x="626" y="184" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--green)">为何能混拼进同一矩阵 [512, 4096] 计算？</text>
         <text x="626" y="201" text-anchor="middle" font-size="11" fill="var(--ink-soft)">算子 1 / 算子 3 逐行独立；算子 2 按请求 ID 隔离读 KV</text>
       </svg>
@@ -714,12 +418,11 @@ window.MathJax = {
       <p>由于此时 CPU 尚不知道第 \(t\) 步的真实输出 Token ID，它向第 \(t+1\) 步 Kernel 传入一个 <strong>Future Token 占位符</strong>（指向 HBM 中第 \(t\) 步即将写出的固定缓冲区地址）。GPU 无缝进入第 \(t+1\) 步后直接从 HBM 间接寻址取出刚刚算出的真实 Token ID，<strong>彻底消除 GPU 等待 CPU 调度的空窗时间</strong>（若某请求实际上已结束，仅丢弃多算的 1 个废词并在第 \(t+2\) 步释放即可）。</p>
     </div>
   </section>
-
-  <!-- ==================== CHAPTER 5 ==================== -->
-  <section id="ch5">
+<!-- ==================== CHAPTER 5 ==================== -->
+<section id="ch5">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 5</span>
-      <h2>缓存与解码算法：vLLM vs SGLang 核心底层对比</h2>
+      <h2 data-outline="ch5">缓存与解码算法：vLLM vs SGLang 核心底层对比</h2>
     </div>
 
     <h3><span class="sec-id">5.1</span>前缀缓存复用的数学前提</h3>
@@ -733,43 +436,43 @@ window.MathJax = {
     </ul>
 
     <div class="diagram-card">
-      <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="vLLM 链式哈希块 与 SGLang Radix Tree 劈裂对比">
-        <rect x="0" y="0" width="840" height="230" rx="8" fill="var(--svg-bg)"/>
+      <svg viewbox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="vLLM 链式哈希块 与 SGLang Radix Tree 劈裂对比">
+        <rect x="0" y="0" width="840" height="230" rx="8" fill="var(--svg-bg)"></rect>
 
-        <rect x="18" y="18" width="388" height="194" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
+        <rect x="18" y="18" width="388" height="194" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"></rect>
         <text x="212" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--indigo)">vLLM APC：固定块链式哈希（整块对齐）</text>
 
-        <rect x="36" y="62" width="164" height="54" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <rect x="36" y="62" width="164" height="54" rx="6" fill="var(--green-soft)" stroke="var(--green)"></rect>
         <text x="118" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--green)">Block 0 [10,20,30,40]</text>
         <text x="118" y="102" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">H0 = hash(None, blk0) ✓</text>
 
-        <line x1="204" y1="89" x2="224" y2="89" stroke="var(--ink-faint)" stroke-width="2"/>
-        <polygon points="224,84 232,89 224,94" fill="var(--ink-faint)"/>
+        <line x1="204" y1="89" x2="224" y2="89" stroke="var(--ink-faint)" stroke-width="2"></line>
+        <polygon points="224,84 232,89 224,94" fill="var(--ink-faint)"></polygon>
 
-        <rect x="234" y="62" width="156" height="54" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <rect x="234" y="62" width="156" height="54" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"></rect>
         <text x="312" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">Block 1 [50,99,88,_]</text>
         <text x="312" y="102" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--rose)">H1 ≠ hash(H0, A) ✗</text>
 
-        <rect x="36" y="132" width="354" height="64" rx="6" fill="var(--code-bg)"/>
+        <rect x="36" y="132" width="354" height="64" rx="6" fill="var(--code-bg)"></rect>
         <text x="50" y="153" font-size="11.5" fill="var(--ink)">• Block 0 完整命中，跳过前 4 个 Token 的 Prefill；</text>
         <text x="50" y="173" font-size="11.5" fill="var(--rose)">• 第 5 个 Token [50] 因卡在块内被整块判未命中；</text>
         <text x="50" y="190" font-size="10.5" fill="var(--ink-soft)">（链式哈希确保前缀完整一致，杜绝中间片段误命中）</text>
 
-        <rect x="424" y="18" width="398" height="194" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <rect x="424" y="18" width="398" height="194" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"></rect>
         <text x="623" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--teal)">SGLang Radix Tree：Token 粒度原地劈裂</text>
 
-        <rect x="526" y="58" width="194" height="44" rx="6" fill="var(--green-soft)" stroke="var(--green)"/>
+        <rect x="526" y="58" width="194" height="44" rx="6" fill="var(--green-soft)" stroke="var(--green)"></rect>
         <text x="623" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--green)">共享父节点 [10,20,30,40,50]</text>
         <text x="623" y="94" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">前 5 个全部命中! lock_ref=1</text>
 
-        <line x1="580" y1="102" x2="520" y2="128" stroke="var(--teal)" stroke-width="1.8"/>
-        <line x1="666" y1="102" x2="724" y2="128" stroke="var(--teal)" stroke-width="1.8"/>
+        <line x1="580" y1="102" x2="520" y2="128" stroke="var(--teal)" stroke-width="1.8"></line>
+        <line x1="666" y1="102" x2="724" y2="128" stroke="var(--teal)" stroke-width="1.8"></line>
 
-        <rect x="444" y="128" width="152" height="42" rx="6" fill="var(--code-bg)" stroke="var(--rule)"/>
+        <rect x="444" y="128" width="152" height="42" rx="6" fill="var(--code-bg)" stroke="var(--rule)"></rect>
         <text x="520" y="146" text-anchor="middle" font-size="11.5" fill="var(--ink)">左子 A: [60, 70]</text>
         <text x="520" y="162" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--ink-soft)">lock_ref=0 (LRU可淘汰)</text>
 
-        <rect x="646" y="128" width="156" height="42" rx="6" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <rect x="646" y="128" width="156" height="42" rx="6" fill="var(--teal-soft)" stroke="var(--teal)"></rect>
         <text x="724" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">右子 B: [99, 88]</text>
         <text x="724" y="162" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono,monospace" fill="var(--teal)">lock_ref=1 (运行中锁定)</text>
 
@@ -795,7 +498,7 @@ window.MathJax = {
     </ol>
 
     <h3><span class="sec-id">5.4</span>SGLang vs vLLM 核心机制与选型对照</h3>
-    <table>
+    <div class="note-table"><table>
       <thead>
         <tr>
           <th style="width:20%">对比维度</th>
@@ -826,13 +529,12 @@ window.MathJax = {
         </tr>
       </tbody>
     </table>
-  </section>
-
-  <!-- ==================== CHAPTER 6 ==================== -->
-  <section id="ch6">
+  </div></section>
+<!-- ==================== CHAPTER 6 ==================== -->
+<section id="ch6">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 6</span>
-      <h2>多卡分布式推理并行：DP、TP、EP 与 PP</h2>
+      <h2 data-outline="ch6">多卡分布式推理并行：DP、TP、EP 与 PP</h2>
     </div>
 
     <p>多卡并行的核心问题是：<strong>模型权重如何在多张 GPU 的 HBM 中分布，以及激活值在何时进行卡间同步。</strong></p>
@@ -846,7 +548,7 @@ window.MathJax = {
       <li><strong>前半段（列并行 Column Parallel）</strong>：将 \(W_1\) 按列切为 \([W_{1,\text{左}}, W_{1,\text{右}}]\) 分放两卡；两卡输入同一份完整 \(X\)，因激活函数 \(\sigma\) 逐元素独立，两卡<strong>零通信</strong>分别算出 \(H_{\text{左}} = \sigma(XW_{1,\text{左}})\) 与 \(H_{\text{右}} = \sigma(XW_{1,\text{右}})\)。</li>
       <li><strong>后半段（行并行 Row Parallel）</strong>：将 \(W_2\) 按行切为 \(\begin{bmatrix}W_{2,\text{上}}\\W_{2,\text{下}}\end{bmatrix}\) 分放两卡，直接套用<strong>定理 3.1（分块矩阵恒等式）</strong>：
         \[
-          Y = \begin{bmatrix} H_{\text{左}} & H_{\text{右}} \end{bmatrix} \begin{bmatrix} W_{2,\text{上}} \\ W_{2,\text{下}} \end{bmatrix}
+          Y = \begin{bmatrix} H_{\text{左}} &amp; H_{\text{右}} \end{bmatrix} \begin{bmatrix} W_{2,\text{上}} \\ W_{2,\text{下}} \end{bmatrix}
             = \underbrace{H_{\text{左}} W_{2,\text{上}}}_{\text{GPU 0 算出 } Y_0} + \underbrace{H_{\text{右}} W_{2,\text{下}}}_{\text{GPU 1 算出 } Y_1}
         \]
         末尾做 <strong>1 次 <code>All-Reduce</code>（跨卡求和）</strong>，两张卡均得到完整输出 \(Y = Y_0 + Y_1\)。
@@ -868,43 +570,43 @@ window.MathJax = {
     </ol>
 
     <div class="diagram-card">
-      <svg viewBox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TP 张量并行 与 EP 专家并行 架构图">
-        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"/>
+      <svg viewbox="0 0 840 245" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TP 张量并行 与 EP 专家并行 架构图">
+        <rect x="0" y="0" width="840" height="245" rx="8" fill="var(--svg-bg)"></rect>
 
-        <rect x="18" y="18" width="390" height="208" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"/>
+        <rect x="18" y="18" width="390" height="208" rx="9" fill="var(--panel)" stroke="var(--indigo)" stroke-width="1.4"></rect>
         <text x="213" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--indigo)">TP=2（张量并行：层内列切 + 行切）</text>
 
-        <rect x="38" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <rect x="38" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"></rect>
         <text x="118" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">GPU 0</text>
         <text x="118" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">前一半 Head / W1左</text>
         <text x="118" y="118" text-anchor="middle" font-size="11" fill="var(--ink)">W_O上 / W2上</text>
         <text x="118" y="140" text-anchor="middle" font-size="11" font-family="JetBrains Mono,monospace" fill="var(--indigo)">产出局部和 Y0</text>
 
-        <rect x="228" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+        <rect x="228" y="60" width="160" height="94" rx="7" fill="var(--indigo-soft)" stroke="var(--indigo)"></rect>
         <text x="308" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--indigo)">GPU 1</text>
         <text x="308" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">后一半 Head / W1右</text>
         <text x="308" y="118" text-anchor="middle" font-size="11" fill="var(--ink)">W_O下 / W2下</text>
         <text x="308" y="140" text-anchor="middle" font-size="11" font-family="JetBrains Mono,monospace" fill="var(--indigo)">产出局部和 Y1</text>
 
-        <rect x="88" y="170" width="250" height="38" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"/>
+        <rect x="88" y="170" width="250" height="38" rx="6" fill="var(--rose-soft)" stroke="var(--rose)"></rect>
         <text x="213" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">All-Reduce 跨卡求和：Y = Y0 + Y1</text>
 
-        <rect x="430" y="18" width="392" height="208" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"/>
+        <rect x="430" y="18" width="392" height="208" rx="9" fill="var(--panel)" stroke="var(--teal)" stroke-width="1.4"></rect>
         <text x="626" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--teal)">EP=2（MoE 专家并行：完整专家放单卡）</text>
 
-        <rect x="450" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <rect x="450" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"></rect>
         <text x="530" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal)">GPU 0</text>
         <text x="530" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">完整专家 E0 ~ E127</text>
         <text x="530" y="118" text-anchor="middle" font-size="11" fill="var(--ink-soft)">（矩阵完整不切碎）</text>
         <text x="530" y="140" text-anchor="middle" font-size="11" fill="var(--teal)">Attention 跑 DP 省 KV</text>
 
-        <rect x="642" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"/>
+        <rect x="642" y="60" width="160" height="94" rx="7" fill="var(--teal-soft)" stroke="var(--teal)"></rect>
         <text x="722" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal)">GPU 1</text>
         <text x="722" y="100" text-anchor="middle" font-size="11" fill="var(--ink)">完整专家 E128 ~ E255</text>
         <text x="722" y="118" text-anchor="middle" font-size="11" fill="var(--ink-soft)">（矩阵完整不切碎）</text>
         <text x="722" y="140" text-anchor="middle" font-size="11" fill="var(--teal)">Attention 跑 DP 省 KV</text>
 
-        <rect x="476" y="170" width="300" height="38" rx="6" fill="var(--amber-soft)" stroke="var(--amber)"/>
+        <rect x="476" y="170" width="300" height="38" rx="6" fill="var(--amber-soft)" stroke="var(--amber)"></rect>
         <text x="626" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--amber)">All-to-All：按 Router 路由发 Token / 收结果</text>
       </svg>
       <div class="diagram-cap">图 6.1：TP（层内切矩阵 + All-Reduce）与 EP（完整专家放单卡 + All-to-All）的多卡分布对比</div>
@@ -913,7 +615,7 @@ window.MathJax = {
     <h3><span class="sec-id">6.4</span>流水线并行（PP）与四种策略总对照</h3>
     <p><strong>流水线并行（Pipeline Parallelism）</strong>按网络层号横切模型（例如第 0~15 层放 GPU 0，第 16~31 层放 GPU 1），相邻卡之间只需传递 1 次边界激活值，通信极低但因顺序执行不降低单条请求延迟，常用于跨机部署超大模型。</p>
 
-    <table>
+    <div class="note-table table-wide"><table>
       <thead>
         <tr>
           <th style="width:14%">策略</th>
@@ -949,17 +651,16 @@ window.MathJax = {
         </tr>
       </tbody>
     </table>
-  </section>
-
-  <!-- ==================== CHAPTER 7 ==================== -->
-  <section id="ch7">
+  </div></section>
+<!-- ==================== CHAPTER 7 ==================== -->
+<section id="ch7">
     <div class="chap-head">
       <span class="chap-num">CHAPTER 7</span>
-      <h2>全书体系总览与工程落地映射</h2>
+      <h2 data-outline="ch7">全书体系总览与工程落地映射</h2>
     </div>
 
     <h3><span class="sec-id">7.1</span>四维推理优化全景总表</h3>
-    <table>
+    <div class="note-table"><table>
       <thead>
         <tr>
           <th style="width:21%">优化维度</th>
@@ -991,7 +692,7 @@ window.MathJax = {
       </tbody>
     </table>
 
-    <h3><span class="sec-id">7.2</span>工业界常见三类推理服务选型</h3>
+    </div><h3><span class="sec-id">7.2</span>工业界常见三类推理服务选型</h3>
     <ul>
       <li><strong>标准大模型生成 / 多模态对话 / Embedding 服务</strong> → <strong>vLLM / SGLang</strong>（在 Ray Serve 架构中对应 <code>VLLMServiceDeployment</code>）。</li>
       <li><strong>需要自定义前向 Hook 的研究/特征提取服务</strong>（例如提取 <code>Qwen2.5-VL</code> 倒数第 8 层隐层向量）→ <strong>原生 PyTorch 常驻服务</strong>（对应 <code>PyTorchEngineDeployment</code> + <code>asyncio.to_thread</code> + Ray Serve / FastAPI 管卡与并发），因标准生成 API 不会返回中间解码器层的 Hidden States。</li>
@@ -1000,7 +701,7 @@ window.MathJax = {
 
     <h3><span class="sec-id">7.3</span>理论到实战：<code>vllm serve</code> 核心参数对照表</h3>
     <p>进入下一阶段终端实操时，每一条启动参数都能直接溯源到本讲义的对应章节：</p>
-    <table>
+    <div class="note-table"><table>
       <thead>
         <tr>
           <th style="width:32%">vLLM 启动参数</th>
@@ -1041,29 +742,19 @@ window.MathJax = {
         </tr>
       </tbody>
     </table>
-  </section>
-
-  <footer>
-    <span>LLM Inference &amp; Deployment Textbook · Volume I</span>
-    <span>Systematic Reference · 2026-12-17</span>
-  </footer>
-
-</main>
-
+  </div></section>
+      <p class="reader-bridge">回顾这条航线时，可以沿着同一个问题串起各篇：一次 Token 计算怎样发生，参数怎样学到，训练完的模型又怎样服务真实请求。</p>
+    </article>
+    <nav class="chapter-links" id="chapter-links" aria-label="前后篇"></nav>
+  </main>
+</div>
+<script src="../track.js"></script>
 <script>
-(function(){
-  const btn = document.getElementById('themeToggle');
-  const root = document.documentElement;
-  const saved = localStorage.getItem('deploy-note-theme');
-  if (saved) root.setAttribute('data-theme', saved);
-  btn.addEventListener('click', () => {
-    const isDark = root.getAttribute('data-theme') === 'dark' ||
-      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    const next = isDark ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    localStorage.setItem('deploy-note-theme', next);
-  });
-})();
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  chtml: { matchFontHeight: false }
+};
 </script>
+<script defer src="tex-svg.js"></script>
 </body>
 </html>
