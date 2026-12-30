@@ -1,7 +1,7 @@
 const articles = [
  ['transformer-w1','从零理解 Transformer','缩放点积、多头注意力与因果掩码'],
  ['week2-3','现代 Transformer 的六个组件改造','从位置编码到门控激活函数'],
- ['week4-optimizer-and-adamw','从 SGD 到 AdamW','动量、自适应学习率与权重衰减'],
+ ['week4-optimizer-and-adamw','从 SGD、AdamW 到 Muon','动量、权重衰减与矩阵正交化'],
  ['week4-5-final-math','优化器与分布式训练','从优化器演进到多卡梯度同步'],
  ['llm-inference-deployment-notes','大模型推理与部署','从 GPU 硬件到 vLLM 与 SGLang']
 ]

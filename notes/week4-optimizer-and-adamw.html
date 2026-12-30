@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Week 4：优化器演进与 AdamW 手撕实战</title>
+<title>Week 4：优化器演进：从 SGD、AdamW 到 Muon</title>
 
 
 
@@ -144,6 +144,26 @@ a:hover{color:var(--plum)}
 .row>.v{padding:13px 0 13px 15px;color:var(--ink-soft);font-size:14px}
 
 .divider{height:1px;background:var(--rule);margin:32px 0}
+
+#muon,#contents{scroll-margin-top:18px}
+.steps{padding:10px 16px 10px 40px;background:var(--code-bg);border-radius:8px}
+.steps li::marker{color:var(--indigo)}
+.steps b{display:inline-block;min-width:9em}
+.steps span{display:inline-block}
+#muon .eq,.steps span{font:1.05em/1.95 Georgia,serif}
+#muon .eq{white-space:nowrap}
+#muon .v{padding-right:14px}
+#muon .spectrum{display:table;width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.spectrum th,.spectrum td{padding:8px 2px;border-bottom:1px solid var(--rule)}
+.spectrum th{background:var(--code-bg);font-size:14px}
+.spectrum td:nth-child(2){color:var(--indigo);font-weight:bold}
+@media(max-width:640px){
+ .wrap{padding:24px 18px 72px}
+ .toc ol,.compare{grid-template-columns:1fr}
+ .steps span{display:block}
+ #muon .row{grid-template-columns:76px 1fr}
+ #muon .eq,.steps span{font-size:16px}
+}
 </style>
 </head>
 <body><style>
@@ -157,8 +177,8 @@ a:hover{color:var(--plum)}
 <!-- ==================== 封面 ==================== -->
 <div class="cover">
   <div class="kicker">WEEK 4 学习报告</div>
-  <h1>优化器演进与 AdamW 手撕实战</h1>
-  <p class="sub">从 SGD 的病态曲率诊断出发，推导 Momentum、Adam、AdamW 的完整演进链；深度理解 Optimizer State 的精度需求与显存代价，为大模型分布式训练奠基。</p>
+  <h1>优化器演进：从 SGD、AdamW 到 Muon</h1>
+  <p class="sub">从 SGD 的病态曲率出发，推导动量、自适应步长和解耦权重衰减，核算优化器状态的显存开销，最后用 Muon 理解矩阵级更新。</p>
   <div class="meta">
     <span>📅 2026-11-09 ~ 2026-11-11</span>
     <span>👤 学习者：内部学员</span>
@@ -167,11 +187,11 @@ a:hover{color:var(--plum)}
 </div>
 
 <div class="thesis">
-  <p><b>核心洞察：</b> 现代深度学习的优化器不是"捏造出来的花样"，而是对一个深层数学问题的逐步解决方案——从 Part 1 的"为什么标量学习率在病态曲率下两头不讨好"出发，每一个后续方法（动量、自适应学习率、权重衰减解耦）都是在针对性地打破这道矛盾。这个推导链是完整自洽的，没有任何魔法。</p>
+  <p><b>如何确定更新方向和步长？</b> 动量利用过去的梯度，AdamW 根据历史统计量调整每个元素的步长，Muon 则进一步考察整块权重矩阵的更新方向。</p>
 </div>
 
 <!-- ==================== 目录 ==================== -->
-<div class="toc">
+<div class="toc" id="contents">
   <h4>内容导航</h4>
   <ol>
     <li><a href="#p1"><span class="n">1</span> SGD 的病态曲率诊断</a></li>
@@ -179,6 +199,7 @@ a:hover{color:var(--plum)}
     <li><a href="#p3"><span class="n">3</span> 从 AdaGrad 到 Adam 的自适应演进</a></li>
     <li><a href="#p4"><span class="n">4</span> AdamW：权重衰减的正确打开方式</a></li>
     <li><a href="#p5"><span class="n">5</span> Optimizer State 的存储与精度账本</a></li>
+    <li><a href="#muon"><span class="n">6</span> Muon 的矩阵正交化与参数分组</a></li>
   </ol>
 </div>
 
@@ -730,6 +751,59 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
   每一步都是对前一步的深化或问题的解决，没有"魔法"，都是严谨的数学。
 </div>
 
+</section>
+
+<section id="muon">
+<div class="sec-head"><div class="sec-num">6</div><h2>Muon：从逐元素缩放到矩阵正交化</h2></div>
+<p>Muon 的名字来自 <b>M</b>oment<b>u</b>m <b>O</b>rthogonalized by <b>N</b>ewton–Schulz。它先用动量平滑各步梯度，再调整矩阵中不同方向的更新强度。</p>
+
+<h3 class="sub"><span class="tag">动机</span> 为什么已经有了 AdamW，还要看矩阵的形状？</h3>
+<p>AdamW 为每个参数元素维护一阶矩和二阶矩估计。把参数排成矩阵后，它依然逐元素调节步长。对于线性层，多个权重会共同决定一个输入方向如何映射到输出空间。观察动量矩阵的奇异值，能看出这次更新主要作用在哪些方向上。</p>
+<p>当最大的几个奇异值远大于其余奇异值时，更新能量集中在少数方向，矩阵可能接近低秩。Muon 保留左右奇异向量，尽量缩小非零奇异值之间的差距，让较弱方向也有机会影响参数更新。</p>
+<div class="note"><strong>区分两种病态性。</strong>第 1 节讨论损失曲面的曲率差异。这里考察的是动量矩阵的奇异值分布。弱方向可能带有有效信号，也可能只是噪声。</div>
+
+<h3 class="sub"><span class="tag">算法</span> 一次参数更新</h3>
+<p>设 θ 是一个二维权重矩阵，初始动量 B₀ = 0，μ 为动量系数，η 为学习率。先看基础版本。</p>
+<ol class="steps">
+<li><b>计算梯度</b><span>Gₜ ← ∇<sub>θ</sub> ℒₜ(θₜ₋₁)</span></li>
+<li><b>累积动量</b><span>Bₜ ← μ Bₜ₋₁ + Gₜ</span></li>
+<li><b>近似正交化</b><span>Oₜ ← NewtonSchulz5(Bₜ)</span></li>
+<li><b>更新权重</b><span>θₜ ← θₜ₋₁ − η Oₜ</span></li>
+</ol>
+<p>为什么动量式里可以省去梯度前的 (1 − μ)？固定 μ 且从零初始化时，乘上这一因子只会把整个动量矩阵按相同比例缩放。下一步除以矩阵范数时，这个比例会约掉。</p>
+
+<h3 class="sub"><span class="tag">数学</span> 理想目标与五步近似</h3>
+<p>对 Bₜ 做紧致奇异值分解，只保留非零奇异值对应的方向。</p>
+<div class="eq">Bₜ = Uᵣ Σᵣ Vᵣᵀ　→　O★ = Uᵣ Vᵣᵀ</div>
+<p>理想变换把每个非零奇异值替换为 1。对满秩方阵，O★ 是 Frobenius 范数下最近的正交矩阵。对满秩长方阵，较少的那组行或列正交归一。若矩阵秩亏，零奇异值仍为零，只有非零谱的最大值与最小值之比变为 1。</p>
+<p>每步训练都做完整 SVD 开销很大。实际可先用 Frobenius 范数把奇异值缩放到 [0, 1]，再用适合 GPU 的矩阵乘法做五轮迭代，通常可采用 <code>bfloat16</code>。若 Bₜ 为零，直接返回零更新。</p>
+<div class="eq">X₀ = Bₜ / ‖Bₜ‖<sub>F</sub><br>
+Aₖ = Xₖ Xₖᵀ<br>
+Xₖ₊₁ = a Xₖ + (b Aₖ + c Aₖ²) Xₖ<br>
+k = 0, …, 4　　Oₜ = X₅</div>
+<p>每轮等价于把各奇异值代入五次多项式 φ(x) = ax + bx³ + cx⁵。这里取 a = 3.4445，b = −4.7750，c = 2.0315。<b>五次</b>指多项式的最高次数，<b>五步</b>指重复应用的轮数。</p>
+
+<h3 class="sub"><span class="tag">算例</span> 五步后，哪些方向被拉平了？</h3>
+<p>取一个对角矩阵，主对角线为 (1, 0.1, 0.001, 0)。先整体归一化，再逐个代入上面的多项式五次。下表按高精度计算并四舍五入。</p>
+<table class="spectrum">
+<thead><tr><th>原始奇异值</th><th>五步近似</th><th>理想目标</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.702</td><td>1</td></tr>
+<tr><td>0.1</td><td>0.709</td><td>1</td></tr>
+<tr><td>0.001</td><td>0.468</td><td>1</td></tr>
+<tr><td>0</td><td>0</td><td>0</td></tr>
+</tbody></table>
+<div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
+
+<h3 class="sub"><span class="tag">实践</span> Muon 和 AdamW 怎么分工？</h3>
+<p>以 <code>MuonWithAuxAdam</code> 为例，先按层的用途分组，再检查参数维度。以下是 Transformer 中常用的分法。</p>
+<div class="grid">
+<div class="row"><div class="k">Muon</div><div class="v"><b>隐藏层二维权重</b><br>注意力的 Q、K、V、O 投影与 MLP 线性层。矩阵的行列共同决定特征映射，适合调整奇异值谱。</div></div>
+<div class="row"><div class="k">AdamW</div><div class="v"><b>一维参数</b><br>偏置、LayerNorm 与 RMSNorm 的缩放向量没有天然的二维线性映射结构。</div></div>
+<div class="row"><div class="k">AdamW</div><div class="v"><b>词嵌入与输出头</b><br>Embedding 按词元索引查表，更新频率受词频影响。LM Head 将隐藏状态投影到词表，梯度通常是稠密的。两者通常都交给辅助优化器。</div></div>
+</div>
+<div class="note"><strong>实现检查。</strong>如果 Embedding 和 LM Head 共享权重，同一参数只加入一次。检查所有可训练参数都属于且仅属于一个参数组。</div>
+<a href="#contents">↑ 返回本篇目录</a>
 </section>
 
 </div><!-- end .wrap -->
