@@ -190,7 +190,10 @@ a:hover { color: #f4d7a4; }
 .steps li > b { display: inline-block; min-width: 7.5em; }
 .eq, .diagram, .code-block, .note-article pre { font: 14px/1.7 var(--mono); }
 .diagram, .code-block, .note-article pre { white-space: pre; }
-.note-article mjx-container[display="true"] { overflow: auto hidden; padding: 4px 0; }
+.note-article mjx-container { color: var(--ink); }
+.note-article mjx-container svg { display: inline-block; min-width: 0; max-width: none; vertical-align: middle; }
+.note-article mjx-container[display="true"] { display: block; margin: 0.65em 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; text-align: center; }
+.note-article :is(.eq, .eqrow, .formula, .math-block, .pos-eq, .mask-eq) mjx-container[display="true"] { margin: 0.15em 0; }
 .note-article math[display="block"] { overflow: auto hidden; }
 
 .note-table, .diagram-card { max-width: 100%; overflow: auto; margin: 15px 0; border: 1px solid var(--rule); border-radius: 5px; }
@@ -204,10 +207,10 @@ a:hover { color: #f4d7a4; }
 .note-article .spectrum :is(th, td), .note-article .mask :is(th, td) { text-align: center; }
 .note-article .mask .yes, .note-article .spectrum td:nth-child(2) { color: var(--teal); }
 .note-article .mask .no { color: var(--ink-faint); }
-.diagram-card svg { display: block; width: 100%; min-width: 655px; height: auto; }
+.diagram-card > svg { display: block; width: 100%; min-width: 655px; height: auto; }
 .diagram-cap { padding: 5px 12px 8px; margin-bottom: 0; }
 .note-article figure.note-figure { padding: 14px 14px 10px; }
-.note-figure svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; font-variant-numeric: tabular-nums; }
+.note-figure > svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; font-variant-numeric: tabular-nums; }
 .note-figure figcaption { margin-top: 8px; color: var(--ink-faint); font-size: 13.5px; line-height: 1.6; text-align: left; }
 
 .grid { display: grid; gap: 6px; margin: 14px 0; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>从 SGD、AdamW 到 Muon · Voyager</title>
   <link rel="stylesheet" href="../track.css">
-  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="reader.css?v=2">
 </head>
 <body data-chapter="week4-optimizer-and-adamw" id="top">
 <a class="skip-link" href="#article">跳到正文</a>
@@ -57,17 +57,17 @@
 
 <p>最清晰的分析工具是一个二次型 loss 函数：</p>
 
-<div class="eq">L(θ) = (1/2) θᵀ A θ</div>
+<div class="eq">\[ L(\theta) = \frac{1}{2}\,\theta^\top A \theta \]</div>
 
 <p>其中 A 是对称正定矩阵（Hessian），梯度始终是 ∇L(θ) = Aθ。这个设定看似太简化，其实是整个推导的关键——它让我们能<em>精确</em>地看清楚曲率如何影响收敛，没有噪声、没有非凸性干扰。</p>
 
 <p>因为 A 对称正定，可以对角化：A = Q Λ Qᵀ，其中 Λ = diag(λ₁, ..., λₙ)，λ₁ ≥ ... ≥ λₙ &gt; 0 是 A 的特征值。做换元 z = Qᵀθ（旋转到特征向量坐标系），loss 变成完全解耦的形式：</p>
 
-<div class="eq">L = Σᵢ (1/2) λᵢ zᵢ²</div>
+<div class="eq">\[ L = \sum_i \frac{1}{2}\,\lambda_i z_i^2 \]</div>
 
 <p>这一步的威力在于：<strong>一个 n 维的优化问题，在特征向量基下，退化成了 n 个互不干扰的一维问题</strong>。每个坐标 zᵢ 的更新是独立的：</p>
 
-<div class="eq">zᵢ ← zᵢ - η λᵢ zᵢ = (1 - η λᵢ) zᵢ</div>
+<div class="eq">\[ z_i \leftarrow z_i - \eta \lambda_i z_i = (1 - \eta \lambda_i)\,z_i \]</div>
 
 <p>这是一个纯粹的几何级数。收敛速率 = |1 - η λᵢ|。</p>
 
@@ -75,11 +75,11 @@
 
 <p>要让所有方向都稳定（不发散），必须对每个 i 都有 |1 - η λᵢ| &lt; 1，最严苛的约束来自最大特征值 λ_max：</p>
 
-<div class="eq">η &lt; 2 / λ_max</div>
+<div class="eq">\[ \eta < \frac{2}{\lambda_{\max}} \]</div>
 
 <p>取临界可用的 η ≈ 1/λ_max，再看曲率最小的方向 λ_min，它的收敛速率是：</p>
 
-<div class="eq">|1 - η λ_min| = 1 - 1/κ,   其中 κ = λ_max / λ_min</div>
+<div class="eq">\[ |1 - \eta \lambda_{\min}| = 1 - \frac{1}{\kappa}, \qquad \kappa = \frac{\lambda_{\max}}{\lambda_{\min}} \]</div>
 
 <p>这个比值 κ 就是<strong>条件数</strong>。当 κ &gt;&gt; 1（病态），这个速率趋近于 1 ——也就是说最平坦方向<em>几乎不前进</em>。要让它收敛到 ε 精度，需要的迭代步数量级是 <span class="highlight">O(κ)</span>。</p>
 
@@ -110,7 +110,7 @@
 
 <p>假设改为 η = c/λ_max（c &lt; 1），λ_min 方向的收敛速率变成：</p>
 
-<div class="eq">1 - c/κ</div>
+<div class="eq">\[ 1 - \frac{c}{\kappa} \]</div>
 
 <p>达到 ε 精度需要的步数 ~ O(κ/c)——<strong>比原来的 O(κ) 还要差 1/c 倍</strong>。这不是"打平"，而是<em>放大了</em>病态曲率的代价。单纯调小 η 这一个旋钮，在病态问题上是个"死局"——振荡和龟速是同一个问题的两个面，缩小 η 只是把左手的问题挪给了右手。这也是为什么后续的方法不是去"调 η"，而是要从根本上改造优化算法的结构。</p>
 
@@ -137,19 +137,17 @@
 
 <p>Polyak heavy-ball 动量的更新规则：</p>
 
-<div class="eq">v_t = β v_{t-1} + ∇L(θ_t)
-θ_{t+1} = θ_t - η v_t</div>
+<div class="eq">\[ \begin{aligned} v_t &= \beta v_{t-1} + \nabla L(\theta_t) \\ \theta_{t+1} &= \theta_t - \eta v_t \end{aligned} \]</div>
 
 <p>其中 β ∈ [0,1)（通常 0.9），v_t 是梯度的<em>指数移动平均（EMA）</em>。展开成历史梯度的加权和：</p>
 
-<div class="eq">v_t = (1-β) Σᵢ₌₁ᵗ βᵗ⁻ⁱ gᵢ + βᵗ v₀</div>
+<div class="eq">\[ v_t = (1 - \beta)\sum_{i=1}^{t} \beta^{t-i} g_i + \beta^t v_0 \]</div>
 
 <p>（实际实现通常初始化 v₀ = 0，但数学上为了清晰这里保留）</p>
 
 <p>回到对角化坐标系，每个方向 i 独立满足：</p>
 
-<div class="eq">v_i,t = β v_i,t-1 + λᵢ zᵢ,t
-zᵢ,t+1 = zᵢ,t - η v_i,t</div>
+<div class="eq">\[ \begin{aligned} v_{i,t} &= \beta v_{i,t-1} + \lambda_i z_{i,t} \\ z_{i,t+1} &= z_{i,t} - \eta v_{i,t} \end{aligned} \]</div>
 
 <h3 class="sub"><span class="tag">洞察</span> 同一套机制，为什么振荡被抑制、速度被放大</h3>
 
@@ -157,7 +155,7 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>反观低曲率一致方向。梯度方向从不变号，所有梯度都是同号。EMA 把它们累加，稳态时：</p>
 
-<div class="eq">v_i ≈ ∇L / (1-β)</div>
+<div class="eq">\[ v_i \approx \frac{\nabla L}{1 - \beta} \]</div>
 
 <p>相对于无动量的情况，有效步长被放大了 1/(1-β) 倍（β=0.9 时放大 10 倍）。这个方向的推进速度被显著加速。</p>
 
@@ -169,11 +167,11 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>消去 v_i，得到 zᵢ 的二阶线性递归：</p>
 
-<div class="eq">zᵢ,t+1 = (1 + β - ηλᵢ) zᵢ,t - β zᵢ,t-1</div>
+<div class="eq">\[ z_{i,t+1} = (1 + \beta - \eta \lambda_i)\,z_{i,t} - \beta z_{i,t-1} \]</div>
 
 <p>特征方程的两个根决定收敛速率。对于二次型，标准 heavy-ball 理论给出最优参数选择时的渐近速率：</p>
 
-<div class="eq">r ≈ (√κ - 1) / (√κ + 1)</div>
+<div class="eq">\[ r \approx \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1} \]</div>
 
 <div class="critical">
 迭代步数从 O(κ) 降到 O(√κ) ——病态程度从线性影响下降到平方根影响，这是 Momentum 相对 SGD 最核心的定量提升。
@@ -187,8 +185,7 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>Nesterov Accelerated Gradient（NAG）只在一个地方改了 heavy-ball：</p>
 
-<div class="eq">v_t = β v_{t-1} + ∇L(θ_t - η β v_{t-1})
-θ_{t+1} = θ_t - η v_t</div>
+<div class="eq">\[ \begin{aligned} v_t &= \beta v_{t-1} + \nabla L\big(\theta_t - \eta \beta v_{t-1}\big) \\ \theta_{t+1} &= \theta_t - \eta v_t \end{aligned} \]</div>
 
 <p>梯度不在当前点 θ_t 计算，而在"动量会把我们推到的地方"前瞻计算。</p>
 
@@ -377,8 +374,7 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>AdaGrad 的更新规则：</p>
 
-<div class="eq">Gₜ = Gₜ₋₁ + gₜ²    （逐坐标累加，不衰减）
-θ ← θ - η · gₜ / (√Gₜ + ε)</div>
+<div class="eq">\[ \begin{aligned} G_t &= G_{t-1} + g_t^2 && \text{（逐坐标累加，不衰减）} \\ \theta &\leftarrow \theta - \eta\,\frac{g_t}{\sqrt{G_t} + \epsilon} \end{aligned} \]</div>
 
 <p>关键是梯度平方被放在了<strong>分母</strong>里。这意味着：</p>
 
@@ -401,8 +397,7 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>一个简单但关键的改动：把全量累加换成 EMA：</p>
 
-<div class="eq">vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²
-θ ← θ - η · gₜ / (√vₜ + ε)</div>
+<div class="eq">\[ \begin{aligned} v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^2 \\ \theta &\leftarrow \theta - \eta\,\frac{g_t}{\sqrt{v_t} + \epsilon} \end{aligned} \]</div>
 
 <p>这里 v_t 是梯度平方的<strong>滑动窗口平均</strong>，有效记忆长度 ~ 1/(1-β₂) 步。比如 β₂=0.999，这个窗口大约 1000 步。更关键的是：<strong>陈年梯度以指数 β₂^k 衰减，逐渐被"遗忘"</strong>。</p>
 
@@ -419,12 +414,11 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p>Adam 的想法很直接：为什么不同时使用 Momentum（Part 2）的一阶矩和 RMSProp 的二阶矩？</p>
 
-<div class="eq">mₜ = β₁ mₜ₋₁ + (1-β₁) gₜ      （一阶矩，时间平滑）
-vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²     （二阶矩，逐坐标自适应）</div>
+<div class="eq">\[ \begin{aligned} m_t &= \beta_1 m_{t-1} + (1 - \beta_1)\,g_t && \text{（一阶矩，时间平滑）} \\ v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^2 && \text{（二阶矩，逐坐标自适应）} \end{aligned} \]</div>
 
 <p>初始化 m₀ = v₀ = 0。然后更新时用修正后的值（下一小节讲）：</p>
 
-<div class="eq">θ ← θ - η · m̂ₜ / (√v̂ₜ + ε)</div>
+<div class="eq">\[ \theta \leftarrow \theta - \eta\,\frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} \]</div>
 
 <div class="critical">
 一阶矩在分子上，提供"平滑的方向"；二阶矩在分母上，提供"逐参数的步长缩放"。两套机制叠加，同时覆盖了 Part 1 诊断的两个独立问题。
@@ -439,11 +433,11 @@ vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²     （二阶矩，逐坐标自适应
 
 <p>初始化 m₀ = v₀ = 0 带来了一个<strong>系统性偏差</strong>。展开一阶矩的递推：</p>
 
-<div class="eq">mₜ = (1-β₁) Σᵢ₌₁ᵗ β₁^(t-i) gᵢ</div>
+<div class="eq">\[ m_t = (1 - \beta_1)\sum_{i=1}^{t} \beta_1^{t-i} g_i \]</div>
 
 <p>假设梯度近似平稳（E[gᵢ] ≈ g），对两边取期望：</p>
 
-<div class="eq">E[mₜ] = (1-β₁) g · Σᵢ₌₁ᵗ β₁^(t-i) = (1-β₁ᵗ) g</div>
+<div class="eq">\[ \mathbb{E}[m_t] = (1 - \beta_1)\,g \cdot \sum_{i=1}^{t} \beta_1^{t-i} = (1 - \beta_1^t)\,g \]</div>
 
 <p><strong>真实梯度被打了一个 (1-β₁ᵗ) 的折扣因子。</strong> 具体有多严重？</p>
 
@@ -457,14 +451,13 @@ vₜ = β₂ vₜ₋₁ + (1-β₂) gₜ²     （二阶矩，逐坐标自适应
 
 <p><strong>为什么这很危险？</strong> Adam 的更新是 m̂ₜ / √v̂ₜ。如果不修正，upcasted 的比值会被两个<em>不同速率</em>的折扣因子扭曲。具体地，t=1 时：</p>
 
-<div class="eq">mₜ / √vₜ ≈ 0.1g / √(0.001·E[g²]) ≈ 3.16 倍于真实值</div>
+<div class="eq">\[ \frac{m_t}{\sqrt{v_t}} \approx \frac{0.1\,g}{\sqrt{0.001\,\mathbb{E}[g^2]}} \approx 3.16\text{ 倍于真实值} \]</div>
 
 <p>前几步的有效更新幅度被放大到 3 倍以上，训练刚开始就容易剧烈震荡或数值爆炸，尤其是梯度本身带噪声或量级偏大时。</p>
 
 <p><strong>解决方案：直接除掉这个已知的折扣因子。</strong></p>
 
-<div class="eq">m̂ₜ = mₜ / (1-β₁ᵗ)
-v̂ₜ = vₜ / (1-β₂ᵗ)</div>
+<div class="eq">\[ \hat{m}_t = \frac{m_t}{1 - \beta_1^t}, \qquad \hat{v}_t = \frac{v_t}{1 - \beta_2^t} \]</div>
 
 <p>修正后 E[m̂ₜ] = g、E[v̂ₜ] = E[g²]，变成无偏估计。随着 t 增大，β₁ᵗ、β₂ᵗ → 0，修正因子自动 → 1 并"退场"——这就是它被称为"初始阶段的偏差修正"而非永久缩放的原因。</p>
 
@@ -482,15 +475,15 @@ v̂ₜ = vₜ / (1-β₂ᵗ)</div>
 
 <p>防止过拟合的标准做法是在 loss 上加 L2 正则项：</p>
 
-<div class="eq">L_total(θ) = L_task(θ) + (λ/2)‖θ‖²</div>
+<div class="eq">\[ L_{\mathrm{total}}(\theta) = L_{\mathrm{task}}(\theta) + \frac{\lambda}{2}\|\theta\|^2 \]</div>
 
 <p>对这个 L_total 求梯度：</p>
 
-<div class="eq">∇L_total = ∇L_task + λθ</div>
+<div class="eq">\[ \nabla L_{\mathrm{total}} = \nabla L_{\mathrm{task}} + \lambda\theta \]</div>
 
 <p>SGD 的参数更新变成：</p>
 
-<div class="eq">θ ← θ - η(∇L_task + λθ) = (1 - ηλ)θ - η∇L_task</div>
+<div class="eq">\[ \theta \leftarrow \theta - \eta\big(\nabla L_{\mathrm{task}} + \lambda\theta\big) = (1 - \eta\lambda)\,\theta - \eta\nabla L_{\mathrm{task}} \]</div>
 
 <p>看到了吗？第一项 (1-ηλ)θ 就是"把参数按比例缩小"，这正是<strong>权重衰减（weight decay）</strong>的定义。</p>
 
@@ -500,10 +493,7 @@ v̂ₜ = vₜ / (1-β₂ᵗ)</div>
 
 <p>如果我们在 Adam 中也加 L2 梯度项，会怎样？</p>
 
-<div class="eq">gₜ = ∇L_task(θₜ) + λθₜ     （同时包含任务梯度和 L2 梯度）
-mₜ = β₁mₜ₋₁ + (1-β₁)gₜ
-vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
-θₜ₊₁ = θₜ - η · m̂ₜ/√v̂ₜ</div>
+<div class="eq">\[ \begin{aligned} g_t &= \nabla L_{\mathrm{task}}(\theta_t) + \lambda\theta_t && \text{（同时包含任务梯度与 L2 梯度）} \\ m_t &= \beta_1 m_{t-1} + (1 - \beta_1)\,g_t \\ v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^2 \\ \theta_{t+1} &= \theta_t - \eta\,\frac{\hat{m}_t}{\sqrt{\hat{v}_t}} \end{aligned} \]</div>
 
 <p><strong>关键问题：L2 梯度 λθ 进了 gₜ，意味着它同时进了一阶矩 mₜ 和二阶矩 vₜ 的累积——它被 Adam 的自适应缩放机制处理了。</strong></p>
 
@@ -516,7 +506,7 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 
 <p>在这个参数上，L2 正则想施加的权重衰减力度是 λθᵢ（固定的力度）。但因为它被混进了 gₜ，Adam 的分母会给它做反比缩放：</p>
 
-<div class="eq">实际有效的权重衰减 ≈ (η/√vᵢ,ₜ) · λθᵢ</div>
+<div class="eq">\[ \text{实际有效的权重衰减} \approx \frac{\eta}{\sqrt{v_{i,t}}}\cdot \lambda\theta_i \]</div>
 
 <p>对于这个高曲率参数，分母很大，实际衰减反而被<strong>压缩得很小</strong>。这是个灾难：梯度本身就在频繁大幅更新这个参数，更应该被约束，结果 L2 正则在这里形同虚设。
 
@@ -534,16 +524,13 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 
 <p>Loshchilov &amp; Hutter 的洞见很直接：既然问题的根源是权重衰减项被卷进了自适应缩放，那就把它从梯度里抽出来，绕过 Adam 的二阶矩处理，直接在最终参数更新上单独施加。</p>
 
-<div class="eq">gₜ = ∇L_task(θₜ)            （只有任务梯度，没有 L2 项）
-mₜ = β₁mₜ₋₁ + (1-β₁)gₜ
-vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
-θₜ₊₁ = θₜ - η · m̂ₜ/√v̂ₜ - η·λ·θₜ    （独立的权重衰减项）</div>
+<div class="eq">\[ \begin{aligned} g_t &= \nabla L_{\mathrm{task}}(\theta_t) && \text{（仅任务梯度，无 L2 项）} \\ m_t &= \beta_1 m_{t-1} + (1 - \beta_1)\,g_t \\ v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^2 \\ \theta_{t+1} &= \theta_t - \eta\,\frac{\hat{m}_t}{\sqrt{\hat{v}_t}} - \eta\lambda\theta_t && \text{（独立的权重衰减项）} \end{aligned} \]</div>
 
 <p>最后一行多了一个 <code>-ηλθₜ</code>——权重衰减直接作用在参数上，系数对所有参数统一都是 ηλ，完全绕开了 1/√v̂ₜ 的缩放。</p>
 
 <p>这样每个参数受到的权重衰减力度又回到了：</p>
 
-<div class="eq">衰减 = ηλθᵢ    （对所有 i 统一）</div>
+<div class="eq">\[ \text{衰减量} = \eta\lambda\theta_i \qquad \text{（对所有 } i \text{ 严格统一）} \]</div>
 
 <p><strong>L2 正则的原始意图——"给每个参数施加同等比例的惩罚，防止参数量级过大"——被忠实地还原了。</strong></p>
 
@@ -601,7 +588,7 @@ vₜ = β₂vₜ₋₁ + (1-β₂)gₜ²
 
 <p>浮点数的表示：符号位 + 指数位 + 尾数位。尾数位数决定了相对精度，而非绝对精度。最小可分辨间隔（ULP）与数值量级成正比：</p>
 
-<div class="eq">ULP(x) ≈ |x| · 2^(-尾数位数)</div>
+<div class="eq">\[ \mathrm{ULP}(x) \approx |x|\cdot 2^{-(\text{尾数位数})} \]</div>
 
 <p>不同精度的相对精度：</p>
 
@@ -679,10 +666,7 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
 
 <p>具体数字（基于一张单卡，如 A100 80GB）：</p>
 
-<div class="eq">模型参数量：14×10⁹
-静态显存总量 = 14×10⁹ × 16 bytes ≈ 224 GB
-其中 Optimizer States = 14×10⁹ × 12 bytes ≈ 168 GB
-占比 = 168/224 = 75%</div>
+<div class="eq">\[ \begin{aligned} \text{模型参数量} &= 14 \times 10^9 \\ \text{静态显存总量} &= 14 \times 10^9 \times 16\text{ bytes} \approx 224\text{ GB} \\ \text{Optimizer States} &= 14 \times 10^9 \times 12\text{ bytes} \approx 168\text{ GB} \quad (\text{占比 } 75\%) \end{aligned} \]</div>
 
 <p><strong>168 GB 的 optimizer state 已经远超单卡 80GB 显存。</strong> 这个事实直接导出了下周（Week 5）的结论：必须对 optimizer state 做<em>分布式切分</em>（ZeRO-1），而不是每张卡都复制一份完整副本。</p>
 
@@ -712,14 +696,14 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
 <h3 class="sub"><span class="tag">动机</span> 为什么已经有了 AdamW，还要看矩阵的形状？</h3>
 <p>AdamW 为每个参数元素维护一阶矩和二阶矩估计。面对一个 <code>768 × 768</code> 的注意力投影矩阵，AdamW 看到的只是 <code>589,824</code> 个互不相识的标量，各自调节步长，彼此并不知道自己属于哪一行或哪一列。</p>
 <p>但隐藏层权重本质上是一个<strong>线性映射</strong>：输入一个激活向量，输出另一个激活向量。刻画一次更新如何改变这个线性映射，必须把动量矩阵按奇异值分解（SVD）写成秩-1 方向之和：</p>
-<div class="eq">Bₜ = U Σ Vᵀ = ∑<sub>i</sub> σᵢ · uᵢ vᵢᵀ</div>
+<div class="eq">\[ B_t = U \Sigma V^\top = \sum_i \sigma_i\,u_i v_i^\top \]</div>
 <p>其中每一项把输入方向 vᵢ 映射到输出方向 uᵢ，强度由奇异值 σᵢ 决定。经验上，Transformer 二维权重的动量矩阵往往具有极高的条件数：假设前五个奇异值为 <code>(0.9, 0.3, 0.1, 0.01, 0.001)</code>，主方向单步推进的距离是第五个方向的 900 倍，前几项吃掉绝大部分 Frobenius 能量，稀有但关键的特征方向几乎纹丝不动。</p>
 <p>AdamW 和 Muon 都在“拉平更新幅度”，但所在的坐标系截然不同：<strong>AdamW 在权重存储的坐标轴下逐元素拉平；Muon 在矩阵自身的奇异方向基底下逐方向拉平</strong>。</p>
 <div class="note"><strong>区分两种病态性。</strong>第 1 节讨论损失曲面的曲率差异。这里考察的是动量矩阵本身的奇异值谱失衡。弱方向可能带有稀有但关键的特征信号，也可能只是噪声。</div>
 
 <h3 class="sub"><span class="tag">原理</span> 为什么正交化是最优步？谱范数下的最速下降</h3>
 <p>直接扔掉奇异值 Σ 听起来像在丢弃信息，但如果回到一阶优化的第一性原理，就会发现它有严密的几何必然性。每一步更新都在回答同一个问题：在“步长不超过 η”的约束下，哪个方向 ΔW 能让损失的一阶变化 ⟨G, ΔW⟩ 下降最多？</p>
-<div class="eq">ΔW★ = argmin<sub>‖ΔW‖ ≤ η</sub> ⟨G, ΔW⟩</div>
+<div class="eq">\[ \Delta W^\star = \arg\min_{\|\Delta W\| \le \eta} \langle G, \Delta W \rangle \]</div>
 <p>Bernstein &amp; Newhouse（2024）指出，关闭滑动平均后，常见优化器之间的根本差异只在于<strong>用哪种范数定义“步子有多小”</strong>：</p>
 <div class="note-table"><table>
 <thead><tr><th>步长约束范数</th><th>预算分配机制</th><th>导出的最速下降步</th><th>对应优化器</th></tr></thead>
@@ -745,13 +729,10 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
 
 <h3 class="sub"><span class="tag">数学</span> 理想目标、五步近似与系数取舍</h3>
 <p>对 Bₜ 做紧致奇异值分解，只保留非零奇异值对应的方向。</p>
-<div class="eq">Bₜ = Uᵣ Σᵣ Vᵣᵀ　→　O★ = Uᵣ Vᵣᵀ</div>
+<div class="eq">\[ B_t = U_r \Sigma_r V_r^\top \quad \longrightarrow \quad O^\star = U_r V_r^\top \]</div>
 <p>理想变换把每个非零奇异值替换为 1。对满秩方阵，O★ 是 Frobenius 范数下最近的正交矩阵。对满秩长方阵，较少的那组行或列正交归一。若矩阵秩亏，零奇异值仍为零，只有非零谱的最大值与最小值之比变为 1。</p>
 <p>每步训练都做完整 SVD 开销很大且在 <code>bfloat16</code> 下数值不稳定。实际利用<strong>奇多项式矩阵乘法保持奇异向量不变</strong>的性质（若 X = U S Vᵀ，则 XXᵀX = U S³ Vᵀ）：先用 Frobenius 范数把全部奇异值压进 (0, 1]（因为 ‖Bₜ‖<sub>F</sub> ≥ σ<sub>max</sub>），再在 <code>bfloat16</code> 下做五轮纯矩阵乘迭代。若 Bₜ 为零，直接返回零更新。</p>
-<div class="eq">X₀ = Bₜ / ‖Bₜ‖<sub>F</sub><br>
-Aₖ = Xₖ Xₖᵀ<br>
-Xₖ₊₁ = a Xₖ + (b Aₖ + c Aₖ²) Xₖ<br>
-k = 0, …, 4　　Oₜ = X₅</div>
+<div class="eq">\[ \begin{aligned} X_0 &= B_t / \|B_t\|_F, \qquad A_k = X_k X_k^\top \\ X_{k+1} &= a X_k + (b A_k + c A_k^2)\,X_k, \qquad k = 0,\dots,4,\quad O_t = X_5 \end{aligned} \]</div>
 <p>每轮等价于把各奇异值代入五次多项式 φ(x) = ax + bx³ + cx⁵。这里取 a = 3.4445，b = −4.7750，c = 2.0315。<b>五次</b>指多项式的最高次数，<b>五步</b>指重复应用的轮数。</p>
 <div class="note"><strong>为什么不用教材里的经典多项式 1.5x − 0.5x³？</strong>经典牛顿–舒尔茨多项式虽然最终精确收敛到 1，但在原点处斜率只有 1.5，弱奇异值爬升极慢（例如 0.01 经过 5 步只涨到约 0.076）。Keller Jordan 将原点斜率调高到 3.4445，让极小奇异值在 5 步内迅速拉起；代价是奇异值不再死锁在 1，而是在约 <code>[0.7, 1.3]</code> 的带状区间内轻微振荡——实践证明这种近似误差几乎不影响 loss 曲线。<br>
 <strong>两阶段精细化（DeepSeek-V4）：</strong>如果需要更紧的奇异值收束，可采用 10 步两阶段迭代——前 8 步沿用高斜率系数快速拉升弱方向，后 2 步切换为 <code>(2, −1.5, 0.5)</code> 将带内振荡精准收敛回 1。</div>
@@ -923,5 +904,13 @@ k = 0, …, 4　　Oₜ = X₅</div>
 </div>
 <script src="../track.js"></script>
 
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'none' },
+  options: { enableAssistiveMml: false, skipHtmlTags: ['script','noscript','style','textarea','pre','code'] }
+};
+</script>
+<script defer src="tex-svg.js"></script>
 </body>
 </html>

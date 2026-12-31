@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>走进现代 Transformer · Voyager</title>
   <link rel="stylesheet" href="../track.css">
-  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="reader.css?v=2">
 </head>
 <body data-chapter="week2-3" id="top">
 <a class="skip-link" href="#article">跳到正文</a>
@@ -415,11 +415,13 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   <p><b>第四步 · 证明它保住的是"尺度不变"这一条。</b></p>
   <div class="formula">
     \[
+    \begin{aligned}
     \mathrm{RMS}(\alpha x)
-    =\sqrt{\tfrac{1}{d}\textstyle\sum(\alpha x_i)^2}
-    =\alpha\,\mathrm{RMS}(x)
-    \quad\Longrightarrow\quad
-    \mathrm{RMSNorm}(\alpha x)=\mathrm{RMSNorm}(x),\ \alpha&gt;0
+    &=\sqrt{\tfrac{1}{d}\textstyle\sum(\alpha x_i)^2}
+    =\alpha\,\mathrm{RMS}(x)\\
+    \Longrightarrow\quad
+    \mathrm{RMSNorm}(\alpha x)&=\mathrm{RMSNorm}(x),\quad \alpha&gt;0
+    \end{aligned}
     \]
   </div>
   <p class="note"><b>re-scaling invariance 完整保住</b>——输入整体放大 10 倍，输出完全不变。但<b>平移不变性丢了</b>：<code>x + c·1</code> 进来，输出会变。这正是论文的赌注：<b>归一化的收益主要来自尺度不变，而非位置不变。</b></p>
@@ -568,9 +570,10 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   <p><b>④ GELU 没解决什么。</b> 结构没变——仍然是"一条通路 + 一个固定形状的非线性"。同一个输入只能被加工一次。而门控把它变成二元乘积：</p>
   <div class="formula" data-cap="GLU → SwiGLU">
     \[
-    \mathrm{GLU}(x)=\big(xW+b\big)\odot\sigma\big(xV+c\big)
-    \quad\longrightarrow\quad
-    \mathrm{SwiGLU}(x)=\Big(\underbrace{\mathrm{Swish}(xW_g)}_{\text{门}}\odot\underbrace{xW_{up}}_{\text{内容}}\Big)W_{down}
+    \begin{aligned}
+    \mathrm{GLU}(x)&=\big(xW+b\big)\odot\sigma\big(xV+c\big)\\
+    \mathrm{SwiGLU}(x)&=\Big(\underbrace{\mathrm{Swish}(xW_g)}_{\text{门}}\odot\underbrace{xW_{up}}_{\text{内容}}\Big)W_{down}
+    \end{aligned}
     \]
     \[
     \mathrm{Swish}(z)=z\cdot\sigma(z)
@@ -1336,10 +1339,11 @@ assert not torch.allclose(y1[:, 10:], y2[:, 10:])         # 改动确实传进�
   <p>论文取的一组解：</p>
   <div class="formula">
     \[
-    \alpha=1.2,\quad\beta=1.1,\quad\gamma=1.15
-    \qquad\Longrightarrow\qquad
+    \begin{aligned}
+    \alpha=1.2,\quad\beta=1.1,\quad\gamma=1.15\\
     1.2\times1.1^2\times1.15^2
-    =1.2\times1.21\times1.3225=1.920\approx2
+    &=1.2\times1.21\times1.3225=1.920\approx2
+    \end{aligned}
     \]
   </div>
   <div class="tw">

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>分布式训练与显存分片 · Voyager</title>
   <link rel="stylesheet" href="../track.css">
-  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="reader.css?v=2">
 </head>
 <body data-chapter="week4-5-final-math" id="top">
 <a class="skip-link" href="#article">跳到正文</a>
@@ -676,7 +676,11 @@ torchrun --nproc_per_node=4 train.py</code></pre>
 </div>
 <script src="../track.js"></script>
 <script>
-window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},chtml:{matchFontHeight:false}};
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'none' },
+  options: { enableAssistiveMml: false, skipHtmlTags: ['script','noscript','style','textarea','pre','code'] }
+};
 </script>
 <script defer src="tex-svg.js"></script>
 </body>
