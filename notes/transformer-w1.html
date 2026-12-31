@@ -411,6 +411,109 @@ Q  K
 </div>
 </div>
 </div>
+<figure class="note-figure">
+  <svg viewBox="0 0 500 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="mask-softmax-title mask-softmax-desc">
+    <title id="mask-softmax-title">因果 Mask 三路 Softmax 演化对比示意图</title>
+    <desc id="mask-softmax-desc">以「我 喜欢 吃 苹果」中当前 Query 为「吃」的原始打分 [1.0, 0.0, 2.0, 2.0] 为例，其中「苹果」是不可见的未来位置。第一路在 Softmax 前乘 0，未来分数变为 0 但 e^0=1，导致未来词「苹果」仍泄漏分走 0.08 概率。第二路在 Softmax 后乘 0，未来权重虽清零，但剩余三项概率之和塌缩为 0.60 而不再等于 1。第三路先将未来分数置为负无穷再做 Softmax，因 e^(−∞)=0，未来权重严格为 0，且前缀三项重新归一化为 [0.24, 0.09, 0.67]，行和严格等于 1.00。</desc>
+
+    <!-- 顶部输入条：Query = 「吃」的原始打分 -->
+    <g id="mask-input">
+      <rect x="10" y="10" width="480" height="44" rx="6" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="24" y="36" font-size="12" font-weight="650" fill="var(--track-ink, #eeeae1)">Query「吃」原始打分</text>
+
+      <!-- 4 个打分槽：我(1.0), 喜欢(0.0), 吃(2.0), 苹果(2.0 未来) -->
+      <rect x="172" y="17" width="66" height="30" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <text x="205" y="30" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">我</text>
+      <text x="205" y="43" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--teal, #90d7c2)">1.0</text>
+
+      <rect x="244" y="17" width="66" height="30" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <text x="277" y="30" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">喜欢</text>
+      <text x="277" y="43" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--teal, #90d7c2)">0.0</text>
+
+      <rect x="316" y="17" width="66" height="30" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <text x="349" y="30" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">吃</text>
+      <text x="349" y="43" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--teal, #90d7c2)">2.0</text>
+
+      <rect x="388" y="17" width="88" height="30" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <text x="432" y="30" text-anchor="middle" font-size="10" fill="var(--rose, #f0adad)">苹果（未来）</text>
+      <text x="432" y="43" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--rose, #f0adad)">2.0</text>
+    </g>
+
+    <!-- 轨 1：错误 ① Softmax 前乘 0 -->
+    <g id="mask-path-1">
+      <rect x="10" y="66" width="480" height="74" rx="7" fill="var(--panel, #151b25)" stroke="var(--rose, #f0adad)" stroke-width="1" stroke-opacity="0.55"/>
+      <text x="24" y="88" font-size="12" font-weight="650" fill="var(--rose, #f0adad)">✗ Softmax 前乘 0</text>
+      <text x="24" y="106" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">[1, 0, 2, 0] → e⁰=1</text>
+      <text x="24" y="124" font-size="10.5" fill="var(--rose, #f0adad)">未来位置仍分到概率</text>
+
+      <!-- 概率条（总宽 200 对应 1.00，从 x=172 开始） -->
+      <rect x="172" y="82" width="44" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="194" y="98" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--indigo, #b5c7fa)">.22</text>
+
+      <rect x="218" y="82" width="22" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="229" y="98" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--indigo, #b5c7fa)">.08</text>
+
+      <rect x="242" y="82" width="112" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="298" y="98" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--indigo, #b5c7fa)">0.61</text>
+
+      <rect x="356" y="82" width="24" height="24" rx="2" fill="var(--rose, #f0adad)" fill-opacity="0.88"/>
+      <text x="368" y="98" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" font-weight="700" fill="#15100b">.08</text>
+
+      <text x="368" y="124" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--rose, #f0adad)">泄漏!</text>
+      <text x="436" y="98" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--ink-soft, #c4c9d2)">和 = 1.00</text>
+      <text x="436" y="116" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">偷看未来</text>
+    </g>
+
+    <!-- 轨 2：错误 ② Softmax 后乘 0 -->
+    <g id="mask-path-2">
+      <rect x="10" y="150" width="480" height="74" rx="7" fill="var(--panel, #151b25)" stroke="var(--rose, #f0adad)" stroke-width="1" stroke-opacity="0.55"/>
+      <text x="24" y="172" font-size="12" font-weight="650" fill="var(--rose, #f0adad)">✗ Softmax 后乘 0</text>
+      <text x="24" y="190" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">[.15,.05,.40,.40]×0</text>
+      <text x="24" y="208" font-size="10.5" fill="var(--rose, #f0adad)">直接截断破坏归一化</text>
+
+      <!-- 满格虚线背景（标出缺失的 0.40） -->
+      <rect x="172" y="166" width="208" height="24" rx="2" fill="none" stroke="var(--rule, #303845)" stroke-width="1" stroke-dasharray="3 2.5"/>
+
+      <rect x="172" y="166" width="32" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="188" y="182" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--indigo, #b5c7fa)">.15</text>
+
+      <rect x="206" y="166" width="18" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="215" y="182" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" fill="var(--indigo, #b5c7fa)">.05</text>
+
+      <rect x="226" y="166" width="76" height="24" rx="2" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <text x="264" y="182" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--indigo, #b5c7fa)">0.40</text>
+
+      <text x="341" y="182" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">缺失 0.40</text>
+      <text x="276" y="208" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">有效权重总和塌缩，不再是概率分布</text>
+
+      <text x="436" y="182" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--rose, #f0adad)">和 = 0.60</text>
+      <text x="436" y="200" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">≠ 1</text>
+    </g>
+
+    <!-- 轨 3：正确 ③ Softmax 前置 -∞ -->
+    <g id="mask-path-3">
+      <rect x="10" y="234" width="480" height="74" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+      <text x="24" y="256" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">✓ Softmax 前置 −∞</text>
+      <text x="24" y="274" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">[1, 0, 2, −∞] → e⁻∞=0</text>
+      <text x="24" y="292" font-size="10.5" fill="var(--teal, #90d7c2)">仅在可见前缀内归一化</text>
+
+      <rect x="172" y="250" width="48" height="24" rx="2" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+      <text x="196" y="266" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--teal, #90d7c2)">0.24</text>
+
+      <rect x="222" y="250" width="24" height="24" rx="2" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+      <text x="234" y="266" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--teal, #90d7c2)">.09</text>
+
+      <rect x="248" y="250" width="132" height="24" rx="2" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+      <text x="314" y="266" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">0.67</text>
+
+      <text x="276" y="292" text-anchor="middle" font-size="10.5" fill="var(--amber, #e0bb7e)">未来「苹果」严格为 0，前缀自动补齐 100%</text>
+
+      <text x="436" y="266" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--amber, #e0bb7e)">和 = 1.00</text>
+      <text x="436" y="284" text-anchor="middle" font-size="10.5" fill="var(--teal, #90d7c2)">严格因果</text>
+    </g>
+  </svg>
+  <figcaption>因果 Mask 三路对比：以「吃」的一行原始打分为例，只有先将未来位置置为 −∞ 再经 Softmax，才能同时满足“未来概率为 0”与“可见前缀和为 1”。</figcaption>
+</figure>
 </section>
 <section id="ffn残差与-layernorm如何支撑深层堆叠" class="slide level2">
 <h2 data-outline="ffn残差与-layernorm如何支撑深层堆叠">FFN、残差与 LayerNorm：如何支撑深层堆叠？</h2>

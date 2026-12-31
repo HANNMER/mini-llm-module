@@ -353,6 +353,114 @@ N-1 步环形传递后（每步 P/N 字节，N 步总计 P 字节）：
   Layer 21-27:  GPU 0 本地没有 → All-Gather 从 GPU 3 拉 → 计算 → 立即释放
 </div>
 
+<figure class="note-figure">
+  <svg viewBox="0 0 500 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fsdp-tank-title fsdp-tank-desc">
+    <title id="fsdp-tank-title">DDP 与 FSDP 四卡静态显存及动态 All-Gather 对比示意图</title>
+    <desc id="fsdp-tank-desc">以 14B 模型（224 GB 静态训练状态）部署在 4 张 A100 80 GB 显卡为例。左侧 DDP 每张卡都保存全部四份层分片，静态显存高达 224 GB，远超 80 GB 红色容量上限。右侧 FSDP 将模型状态均匀切分，每张卡仅常驻 1/4 分片即 56 GB，安全落在 80 GB 红线以下；当 GPU 0 需要计算 Layer 7-13 时，临时通过 All-Gather 从 GPU 1 拉入该层参数，算完立即释放回落，以通信换取显存空间。</desc>
+
+    <!-- 左盘：DDP 全量复制 (224 GB >> 80 GB 红线) -->
+    <g id="ddp-panel">
+      <rect x="10" y="10" width="212" height="266" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="116" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--rose, #f0adad)">DDP：每卡全量复制</text>
+      <text x="116" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">4× 冗余 · 每卡 224 GB</text>
+
+      <!-- 4 张 GPU 水箱，底线 y=224，每 56 GB = 36px，224 GB = 144px (y=80..224)，80 GB 红线在 y=224 - 51.4 = 172.6 -->
+      <!-- GPU 0..3 -->
+      <g id="ddp-tanks">
+        <!-- GPU 0 (x=28, w=36) -->
+        <rect x="28" y="80" width="36" height="36" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+        <rect x="28" y="116" width="36" height="36" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+        <rect x="28" y="152" width="36" height="36" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+        <rect x="28" y="188" width="36" height="36" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+        <text x="46" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 0</text>
+
+        <!-- GPU 1 (x=74) -->
+        <rect x="74" y="80" width="36" height="36" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+        <rect x="74" y="116" width="36" height="36" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+        <rect x="74" y="152" width="36" height="36" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+        <rect x="74" y="188" width="36" height="36" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+        <text x="92" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 1</text>
+
+        <!-- GPU 2 (x=120) -->
+        <rect x="120" y="80" width="36" height="36" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+        <rect x="120" y="116" width="36" height="36" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+        <rect x="120" y="152" width="36" height="36" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+        <rect x="120" y="188" width="36" height="36" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+        <text x="138" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 2</text>
+
+        <!-- GPU 3 (x=166) -->
+        <rect x="166" y="80" width="36" height="36" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+        <rect x="166" y="116" width="36" height="36" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+        <rect x="166" y="152" width="36" height="36" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+        <rect x="166" y="188" width="36" height="36" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+        <text x="184" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 3</text>
+      </g>
+
+      <!-- 224 GB 顶标 -->
+      <text x="116" y="71" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--rose, #f0adad)">224 GB（远超单卡容量）</text>
+
+      <!-- 80 GB 红线 -->
+      <line x1="18" y1="173" x2="214" y2="173" stroke="var(--rose, #f0adad)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <rect x="74" y="162" width="84" height="17" rx="3" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="0.9"/>
+      <text x="116" y="174" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" font-weight="700" fill="var(--rose, #f0adad)">A100 80 GB 上限</text>
+
+      <text x="116" y="264" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">单卡放不下 → 直接 OOM</text>
+    </g>
+
+    <!-- 右盘：FSDP 分片常驻 56 GB + 动态 All-Gather 即用即删 -->
+    <g id="fsdp-panel">
+      <rect x="234" y="10" width="256" height="266" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.6"/>
+      <text x="362" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--amber, #e0bb7e)">FSDP：分片常驻 + 即用即删</text>
+      <text x="362" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">无冗余 · 每卡常驻 56 GB</text>
+
+      <!-- 80 GB 红线 (与左盘等高 y=173，但让每卡 56 GB 槽位落在 y=188..224，留出上方空间展示临时拉入！) -->
+      <line x1="244" y1="158" x2="480" y2="158" stroke="var(--rose, #f0adad)" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="476" y="152" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--rose, #f0adad)">A100 80 GB 上限</text>
+
+      <!-- 4 张 GPU 常驻分片 (每卡 56 GB -> y=188..224, h=36) -->
+      <!-- GPU 0: L0-6 (青绿) -->
+      <rect x="256" y="188" width="46" height="36" rx="2.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.2"/>
+      <text x="279" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--teal, #90d7c2)">L0–6</text>
+      <text x="279" y="218" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" fill="var(--ink-faint, #a5adba)">56 GB</text>
+      <text x="279" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 0</text>
+
+      <!-- GPU 1: L7-13 (靛蓝) -->
+      <rect x="314" y="188" width="46" height="36" rx="2.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.2"/>
+      <text x="337" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--indigo, #b5c7fa)">L7–13</text>
+      <text x="337" y="218" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" fill="var(--ink-faint, #a5adba)">56 GB</text>
+      <text x="337" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 1</text>
+
+      <!-- GPU 2: L14-20 (暗金) -->
+      <rect x="372" y="188" width="46" height="36" rx="2.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+      <text x="395" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--amber, #e0bb7e)">L14–20</text>
+      <text x="395" y="218" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" fill="var(--ink-faint, #a5adba)">56 GB</text>
+      <text x="395" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 2</text>
+
+      <!-- GPU 3: L21-27 (玫瑰) -->
+      <rect x="430" y="188" width="46" height="36" rx="2.5" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2"/>
+      <text x="453" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--rose, #f0adad)">L21–27</text>
+      <text x="453" y="218" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" fill="var(--ink-faint, #a5adba)">56 GB</text>
+      <text x="453" y="240" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 3</text>
+
+      <!-- 动态 All-Gather 特写：GPU 0 算 L7-13 时临时拉入单层参数，算完释放 -->
+      <rect x="256" y="164" width="46" height="20" rx="2.5" fill="var(--indigo-soft, #202b46)" stroke="var(--amber, #e0bb7e)" stroke-width="1.3" stroke-dasharray="3 2"/>
+      <text x="279" y="177" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9" font-weight="700" fill="var(--amber, #e0bb7e)">临时层</text>
+
+      <!-- 从 GPU 1 弧形拉入 GPU 0 的箭头 -->
+      <path d="M 337 186 C 337 104, 279 104, 279 158" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="1.7"/>
+      <polygon points="279,163 275.5,155.5 282.5,155.5" fill="var(--amber, #e0bb7e)"/>
+
+      <!-- 过程标注卡片 -->
+      <rect x="260" y="66" width="204" height="44" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.65"/>
+      <text x="362" y="84" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">算 L7–13 时动态 All-Gather</text>
+      <text x="362" y="101" text-anchor="middle" font-size="10" fill="var(--ink-soft, #c4c9d2)">拉入本层权重 → 计算 → 立即释放</text>
+
+      <text x="362" y="264" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">常驻显存降至 1/N，稳在 80 GB 红线内</text>
+    </g>
+  </svg>
+  <figcaption>DDP 与 FSDP 四卡显存对比（14B 模型）：DDP 每卡保存全量 224 GB 远超单卡容量；FSDP 每卡仅常驻 56 GB 分片，计算他卡层时临时 All-Gather 并即用即删。</figcaption>
+</figure>
+
 <div class="critical">
 <strong>即用即删的关键</strong>
 参数不是一直放在那里，而是被频繁 All-Gather 和释放。这使得每张卡的静态显存大幅下降。DDP 需要 224GB，FSDP(4 卡) 只需约 56GB。
