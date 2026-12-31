@@ -498,6 +498,11 @@
       <p><strong>FlashAttention 的核心收益主要在 Prefill 阶段（与训练阶段），而非 Decode 阶段！</strong>原因在于矩阵维度：Prefill 中 \(QK^T\) 是巨大的 <strong>\(N \times N\)</strong>（如 \(3000\times 3000\)），消除其 HBM 落盘收益巨大；而 Decode 中 \(q\) 仅为 <code>[1, d]</code>，\(qK^T\) 仅为 <strong>\(1 \times N\)</strong>（几 KB），原本即可常驻 SRAM，不存在 \(N\times N\) 爆炸。</p>
     </div>
 
+    <div class="key-box">
+      <span class="box-label">延伸原理 · 反向重计算悖论与 FA2 / FA3 演进</span>
+      <p><strong>训练反向传播为何“多算 FLOPs 反而更快”？</strong>由于前向阶段把 \(N\times N\) 的 \(S, P\) 算完即弃，HBM 中仅保留极小的每行标量统计量 \((m, l)\)（共 \(O(N)\) 显存）。反向求导时，FlashAttention 按块把 \(Q, K, V\) 再次读入片上 SRAM，现场重算局部 \(S_{ij}, P_{ij}\)——虽然总 FLOPs 略增，却省掉了巨大的 \(O(N^2)\) HBM 读写，在内存带宽受限的 GPU 上反而大幅提速。后续 <strong>FlashAttention-2</strong> 通过在序列维度并行切分减少非矩阵乘开销与冗余写回，<strong>FlashAttention-3</strong> 则在 Hopper 架构上将异步 HBM 块加载（TMA）与低精度 FP8 矩阵乘流水线重叠，进一步榨干硬件算力。</p>
+    </div>
+
     <h3><span class="sec-id">3.3</span>PagedAttention：HBM 分页 KV Cache 管理</h3>
     <p>第 2.3 节已指出：提升 Decode 吞吐的关键是尽可能扩大并发 Batch Size，而制约 Batch Size 的核心瓶颈是 <strong>HBM 能否同时装下所有并发请求的 KV Cache</strong>。由于每条请求的最终输出长度在开始时未知，传统框架按最大长度（如 8192 Token）提前分配物理连续的 HBM 显存，造成 60% 以上的内部碎片浪费。</p>
 

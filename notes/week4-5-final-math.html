@@ -469,11 +469,17 @@ N-1 步环形传递后（每步 P/N 字节，N 步总计 P 字节）：
 <p><strong>显存与通信的权衡：</strong></p>
 
 <div class="note-table table-wide"><table>
-<tr><th>方案</th><th>权重冗余</th><th>单卡静态显存</th><th>通信特性</th></tr>
-<tr><td>DDP</td><td>N 倍冗余</td><td>224 GB</td><td>Ring All-Reduce（2P）</td></tr>
-<tr><td><strong>FSDP (4 卡)</strong></td><td><strong>无冗余</strong></td><td><strong>56 GB</strong></td><td><strong>动态 All-Gather（通信更多）</strong></td></tr>
+<tr><th>方案</th><th>切分对象</th><th>单卡静态显存（14B / 4 卡）</th><th>单步总通信量</th></tr>
+<tr><td>DDP</td><td>无切分（全量复制）</td><td>224 GB</td><td><strong>2P</strong>（梯度 All-Reduce）</td></tr>
+<tr><td>ZeRO-1</td><td>仅切分 Optimizer States</td><td>98 GB（168/4 + 56）</td><td><strong>2P</strong>（与 DDP 相同）</td></tr>
+<tr><td>ZeRO-2</td><td>切分 Optimizer + Gradients</td><td>77 GB（(168+28)/4 + 28）</td><td><strong>2P</strong>（Reduce-Scatter + All-Gather）</td></tr>
+<tr><td><strong>FSDP / ZeRO-3</strong></td><td><strong>切分 Optimizer + Gradients + Parameters</strong></td><td><strong>56 GB（224 / 4）</strong></td><td><strong>3P</strong>（前向/反向各 1P All-Gather + 1P Reduce-Scatter）</td></tr>
 </table>
+</div>
 
+<div class="note">
+<strong>为什么 FSDP 通信量恰好是 DDP 的 1.5 倍（3P vs 2P）？</strong>
+Ring All-Reduce 的 <code>2P</code> 本质上拆成 <code>1P</code> Reduce-Scatter 与 <code>1P</code> All-Gather。FSDP 把参数也切分后：前向逐层做一次 All-Gather（<code>1P</code>）拉齐参数，算完即释放；反向传播需要再 All-Gather 一次参数（<code>1P</code>）算梯度，最后对梯度做一次 Reduce-Scatter（<code>1P</code>）把对应分片归位，合计 <code>3P</code>。工程上通过<strong>计算-通信异步重叠（Prefetch）</strong>——算第 <em>k</em> 层的同时提前拉取第 <em>k+1</em> 层参数——把多出来的 <code>1P</code> 通信隐藏在 GPU 算力背后；但遇到 Muon 这类需要整块二维矩阵做正交化的优化器时，参数与梯度的整矩阵 gather 仍会带来额外的通信与编排开销。
 </div></section>
 <section id="accelerate"><h2 data-outline="accelerate">用 Accelerate 组织训练</h2>
 

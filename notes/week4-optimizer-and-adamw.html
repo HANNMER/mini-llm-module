@@ -710,30 +710,52 @@ Optimizer State 吃掉了 3/4 的显存——这不是"额外开销"，而是 Ad
 <p>Muon 的名字来自 <b>M</b>oment<b>u</b>m <b>O</b>rthogonalized by <b>N</b>ewton–Schulz。它先用动量平滑各步梯度，再调整矩阵中不同方向的更新强度。</p>
 
 <h3 class="sub"><span class="tag">动机</span> 为什么已经有了 AdamW，还要看矩阵的形状？</h3>
-<p>AdamW 为每个参数元素维护一阶矩和二阶矩估计。把参数排成矩阵后，它依然逐元素调节步长。对于线性层，多个权重会共同决定一个输入方向如何映射到输出空间。观察动量矩阵的奇异值，能看出这次更新主要作用在哪些方向上。</p>
-<p>当最大的几个奇异值远大于其余奇异值时，更新能量集中在少数方向，矩阵可能接近低秩。Muon 保留左右奇异向量，尽量缩小非零奇异值之间的差距，让较弱方向也有机会影响参数更新。</p>
-<div class="note"><strong>区分两种病态性。</strong>第 1 节讨论损失曲面的曲率差异。这里考察的是动量矩阵的奇异值分布。弱方向可能带有有效信号，也可能只是噪声。</div>
+<p>AdamW 为每个参数元素维护一阶矩和二阶矩估计。面对一个 <code>768 × 768</code> 的注意力投影矩阵，AdamW 看到的只是 <code>589,824</code> 个互不相识的标量，各自调节步长，彼此并不知道自己属于哪一行或哪一列。</p>
+<p>但隐藏层权重本质上是一个<strong>线性映射</strong>：输入一个激活向量，输出另一个激活向量。刻画一次更新如何改变这个线性映射，必须把动量矩阵按奇异值分解（SVD）写成秩-1 方向之和：</p>
+<div class="eq">Bₜ = U Σ Vᵀ = ∑<sub>i</sub> σᵢ · uᵢ vᵢᵀ</div>
+<p>其中每一项把输入方向 vᵢ 映射到输出方向 uᵢ，强度由奇异值 σᵢ 决定。经验上，Transformer 二维权重的动量矩阵往往具有极高的条件数：假设前五个奇异值为 <code>(0.9, 0.3, 0.1, 0.01, 0.001)</code>，主方向单步推进的距离是第五个方向的 900 倍，前几项吃掉绝大部分 Frobenius 能量，稀有但关键的特征方向几乎纹丝不动。</p>
+<p>AdamW 和 Muon 都在“拉平更新幅度”，但所在的坐标系截然不同：<strong>AdamW 在权重存储的坐标轴下逐元素拉平；Muon 在矩阵自身的奇异方向基底下逐方向拉平</strong>。</p>
+<div class="note"><strong>区分两种病态性。</strong>第 1 节讨论损失曲面的曲率差异。这里考察的是动量矩阵本身的奇异值谱失衡。弱方向可能带有稀有但关键的特征信号，也可能只是噪声。</div>
 
-<h3 class="sub"><span class="tag">算法</span> 一次参数更新</h3>
-<p>设 θ 是一个二维权重矩阵，初始动量 B₀ = 0，μ 为动量系数，η 为学习率。先看基础版本。</p>
+<h3 class="sub"><span class="tag">原理</span> 为什么正交化是最优步？谱范数下的最速下降</h3>
+<p>直接扔掉奇异值 Σ 听起来像在丢弃信息，但如果回到一阶优化的第一性原理，就会发现它有严密的几何必然性。每一步更新都在回答同一个问题：在“步长不超过 η”的约束下，哪个方向 ΔW 能让损失的一阶变化 ⟨G, ΔW⟩ 下降最多？</p>
+<div class="eq">ΔW★ = argmin<sub>‖ΔW‖ ≤ η</sub> ⟨G, ΔW⟩</div>
+<p>Bernstein &amp; Newhouse（2024）指出，关闭滑动平均后，常见优化器之间的根本差异只在于<strong>用哪种范数定义“步子有多小”</strong>：</p>
+<div class="note-table"><table>
+<thead><tr><th>步长约束范数</th><th>预算分配机制</th><th>导出的最速下降步</th><th>对应优化器</th></tr></thead>
+<tbody>
+<tr><td>Frobenius 范数 ‖ΔW‖<sub>F</sub> ≤ η</td><td>所有奇异方向共享总预算，大 σᵢ 占走绝大部分步长</td><td>−η · G / ‖G‖<sub>F</sub></td><td>Normalized SGD</td></tr>
+<tr><td>ℓ<sub>∞</sub> 范数 ‖ΔW‖<sub>∞</sub> ≤ η</td><td>逐元素封顶；若多元素同号对齐，矩阵对激活的放大可达 d·η</td><td>−η · sign(G)</td><td>SignSGD / Adam</td></tr>
+<tr><td><strong>谱范数 ‖ΔW‖₂ ≤ η</strong></td><td><strong>每个奇异方向独立封顶 η，互不挤占预算</strong></td><td><strong>−η · Uᵣ Vᵣᵀ</strong></td><td><strong>Muon</strong></td></tr>
+</tbody></table>
+</div>
+<p>把目标函数用 SVD 展开，就能一眼看穿最后一行：⟨G, ΔW⟩ = ∑<sub>i</sub> σᵢ (uᵢᵀ ΔW vᵢ)。在谱范数约束 ‖ΔW‖₂ ≤ η 下，每个方向上的投影 |uᵢᵀ ΔW vᵢ| 都被独立限制在 η 以内——<strong>把预算用满在主方向上，丝毫不影响弱方向同样走满 η</strong>。因此只要 σᵢ &gt; 0，不论它是 0.9 还是 0.001，最优策略都是沿逆梯度方向走满步长 η，合起来恰好就是 −η Uᵣ Vᵣᵀ。</p>
+<div class="insight"><strong>为什么谱范数更贴合隐藏层？</strong>线性层把激活向量 x 映为 Wx，单步更新带来的输出变化满足 ‖ΔW x‖₂ ≤ ‖ΔW‖₂ · ‖x‖₂。限制谱范数，等价于直接给任意输入 Token 的输出漂移设下硬上限；而 Adam 的 ℓ<sub>∞</sub> 约束只能管住单个元素，在 768×768 矩阵中若方向对齐，理论输出拉伸最高可达 768η。</div>
+
+<h3 class="sub"><span class="tag">算法</span> 一次参数更新与形状缩放</h3>
+<p>设 θ 是一个二维权重矩阵，初始动量 B₀ = 0，μ 为动量系数（参考实现默认 0.95），η 为学习率。先看基础版本。</p>
 <ol class="steps">
 <li><b>计算梯度</b><span>Gₜ ← ∇<sub>θ</sub> ℒₜ(θₜ₋₁)</span></li>
-<li><b>累积动量</b><span>Bₜ ← μ Bₜ₋₁ + Gₜ</span></li>
+<li><b>累积动量</b><span>Bₜ ← μ Bₜ₋₁ + Gₜ（工程中常用 Nesterov 混合 Gₜ 与 Bₜ）</span></li>
 <li><b>近似正交化</b><span>Oₜ ← NewtonSchulz5(Bₜ)</span></li>
-<li><b>更新权重</b><span>θₜ ← θₜ₋₁ − η Oₜ</span></li>
+<li><b>形状缩放与更新</b><span>θₜ ← (1 − ηλ) θₜ₋₁ − η · √max(1, rows/cols) · Oₜ</span></li>
 </ol>
-<p>为什么动量式里可以省去梯度前的 (1 − μ)？固定 μ 且从零初始化时，乘上这一因子只会把整个动量矩阵按相同比例缩放。下一步除以矩阵范数时，这个比例会约掉。</p>
+<p>为什么动量式里可以省去梯度前的 (1 − μ)？固定 μ 且从零初始化时，乘上这一因子只会把整个动量矩阵按相同比例缩放；下一步除以 Frobenius 范数时，整体常数系数会被完全约掉。</p>
+<p>至于更新前的<strong>形状缩放因子 √max(1, rows/cols)</strong>：正交矩阵的所有非零奇异值都为 1，导致“瘦高矩阵”和“扁宽矩阵”单个元素的 RMS 幅值随纵横比变化。补上这一缩放因子（并配合 decoupled weight decay），就能让不同形状的线性层保持一致的有效步长，也使得 Muon 可以使用远大于 AdamW 的学习率（例如参考配置中 Muon 取 <code>lr = 0.02</code>，同模型辅助 AdamW 取 <code>3e-4</code>）。</p>
 
-<h3 class="sub"><span class="tag">数学</span> 理想目标与五步近似</h3>
+<h3 class="sub"><span class="tag">数学</span> 理想目标、五步近似与系数取舍</h3>
 <p>对 Bₜ 做紧致奇异值分解，只保留非零奇异值对应的方向。</p>
 <div class="eq">Bₜ = Uᵣ Σᵣ Vᵣᵀ　→　O★ = Uᵣ Vᵣᵀ</div>
 <p>理想变换把每个非零奇异值替换为 1。对满秩方阵，O★ 是 Frobenius 范数下最近的正交矩阵。对满秩长方阵，较少的那组行或列正交归一。若矩阵秩亏，零奇异值仍为零，只有非零谱的最大值与最小值之比变为 1。</p>
-<p>每步训练都做完整 SVD 开销很大。实际可先用 Frobenius 范数把奇异值缩放到 [0, 1]，再用适合 GPU 的矩阵乘法做五轮迭代，通常可采用 <code>bfloat16</code>。若 Bₜ 为零，直接返回零更新。</p>
+<p>每步训练都做完整 SVD 开销很大且在 <code>bfloat16</code> 下数值不稳定。实际利用<strong>奇多项式矩阵乘法保持奇异向量不变</strong>的性质（若 X = U S Vᵀ，则 XXᵀX = U S³ Vᵀ）：先用 Frobenius 范数把全部奇异值压进 (0, 1]（因为 ‖Bₜ‖<sub>F</sub> ≥ σ<sub>max</sub>），再在 <code>bfloat16</code> 下做五轮纯矩阵乘迭代。若 Bₜ 为零，直接返回零更新。</p>
 <div class="eq">X₀ = Bₜ / ‖Bₜ‖<sub>F</sub><br>
 Aₖ = Xₖ Xₖᵀ<br>
 Xₖ₊₁ = a Xₖ + (b Aₖ + c Aₖ²) Xₖ<br>
 k = 0, …, 4　　Oₜ = X₅</div>
 <p>每轮等价于把各奇异值代入五次多项式 φ(x) = ax + bx³ + cx⁵。这里取 a = 3.4445，b = −4.7750，c = 2.0315。<b>五次</b>指多项式的最高次数，<b>五步</b>指重复应用的轮数。</p>
+<div class="note"><strong>为什么不用教材里的经典多项式 1.5x − 0.5x³？</strong>经典牛顿–舒尔茨多项式虽然最终精确收敛到 1，但在原点处斜率只有 1.5，弱奇异值爬升极慢（例如 0.01 经过 5 步只涨到约 0.076）。Keller Jordan 将原点斜率调高到 3.4445，让极小奇异值在 5 步内迅速拉起；代价是奇异值不再死锁在 1，而是在约 <code>[0.7, 1.3]</code> 的带状区间内轻微振荡——实践证明这种近似误差几乎不影响 loss 曲线。<br>
+<strong>两阶段精细化（DeepSeek-V4）：</strong>如果需要更紧的奇异值收束，可采用 10 步两阶段迭代——前 8 步沿用高斜率系数快速拉升弱方向，后 2 步切换为 <code>(2, −1.5, 0.5)</code> 将带内振荡精准收敛回 1。</div>
+<p><strong>宽边转置与算力账单：</strong>对于 <code>3072 × 768</code> 这类长方形 MLP 权重，若直接计算 A = XXᵀ 会得到 <code>3072 × 3072</code> 的大矩阵；工程实现会先判断 <code>rows &gt; cols</code> 并转置到宽边，使 Gram 矩阵 A 与 A² 缩小为 <code>768 × 768</code>（元素量骤降 16 倍），算完再转回。按 <code>bfloat16</code> 矩阵乘估算，Muon 的额外 FLOP 开销约为 T·m / B（T 为迭代步数，m 为模型宽度，B 为单步 Token 批量）：在 NanoGPT 规模下约 <strong>0.7%</strong>，在 Llama 405B 规模下仅约 <strong>0.5%</strong>。</p>
 
 <h3 class="sub"><span class="tag">算例</span> 五步后，哪些方向被拉平了？</h3>
 <p>取一个对角矩阵，主对角线为 (1, 0.1, 0.001, 0)。先整体归一化，再逐个代入上面的多项式五次。下表按高精度计算并四舍五入。</p>
@@ -876,14 +898,22 @@ k = 0, …, 4　　Oₜ = X₅</div>
 </figure>
 <div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
 
-<h3 class="sub"><span class="tag">实践</span> Muon 和 AdamW 怎么分工？</h3>
+<h3 class="sub"><span class="tag">实践</span> Muon 和 AdamW 怎么分工？以及大规模工程边界</h3>
 <p>以 <code>MuonWithAuxAdam</code> 为例，先按层的用途分组，再检查参数维度。以下是 Transformer 中常用的分法。</p>
 <div class="grid">
-<div class="row"><div class="k">Muon</div><div class="v"><b>隐藏层二维权重</b><br>注意力的 Q、K、V、O 投影与 MLP 线性层。矩阵的行列共同决定特征映射，适合调整奇异值谱。</div></div>
-<div class="row"><div class="k">AdamW</div><div class="v"><b>一维参数</b><br>偏置、LayerNorm 与 RMSNorm 的缩放向量没有天然的二维线性映射结构。</div></div>
-<div class="row"><div class="k">AdamW</div><div class="v"><b>词嵌入与输出头</b><br>Embedding 按词元索引查表，更新频率受词频影响。LM Head 将隐藏状态投影到词表，梯度通常是稠密的。两者通常都交给辅助优化器。</div></div>
+<div class="row"><div class="k">Muon</div><div class="v"><b>隐藏层二维权重</b><br>注意力的 Q、K、V、O 投影与 MLP 线性层。输入是稠密激活向量，矩阵行列共同决定线性映射，最契合谱范数约束。</div></div>
+<div class="row"><div class="k">AdamW</div><div class="v"><b>一维参数</b><br>偏置、LayerNorm 与 RMSNorm 的缩放向量是向量或标量，没有二维线性映射结构。</div></div>
+<div class="row"><div class="k">AdamW</div><div class="v"><b>词嵌入与输出头</b><br>理论原因在于 Embedding 只接收 one-hot 查表输入，需要约束的是<strong>单行（单个词元）</strong>的更新幅度而非整个矩阵的谱范数；LM Head 虽接收稠密激活，但实证上交给 AdamW 仍更稳定。</div></div>
 </div>
 <div class="note"><strong>实现检查。</strong>如果 Embedding 和 LM Head 共享权重，同一参数只加入一次。检查所有可训练参数都属于且仅属于一个参数组。</div>
+
+<h3 class="sub"><span class="tag">边界</span> 从实验提速到万亿规模的四个工程取舍</h3>
+<div class="grid">
+<div class="row"><div class="k">显存账单</div><div class="v"><b>优化器状态减半</b><br>回看 Part 5 的显存账本：Muon 只需为每个二维权重维护 1 份动量缓冲，不需要 AdamW 的二阶矩 vₜ，在隐藏层参数上直接省去一半优化器状态显存。</div></div>
+<div class="row"><div class="k">分布式通信</div><div class="v"><b>需要整块矩阵 Gather</b><br>AdamW 逐元素独立更新，天然适配分片；而 Newton–Schulz 必须拿到完整的二维权重矩阵。在 ZeRO / FSDP / TP 切分下，每步需先 gather 整矩阵再正交化，通信与工程实现比 AdamW 复杂。</div></div>
+<div class="row"><div class="k">超大规模稳定</div><div class="v"><b>Attention Logits 爆炸与 QK-Clip</b><br>Moonshot（Moonlight / Kimi K2）与 DeepSeek-V4 的超大规模预训练表明，Muon 在长训中需配合 decoupled weight decay 抑制权重膨胀，并防范注意力 logits 失控（Kimi K2 引入 <strong>QK-Clip</strong>，DeepSeek-V4 采用归一化 Q/K 结构）。</div></div>
+<div class="row"><div class="k">预训练 vs 微调</div><div class="v"><b>微调 AdamW 权重时慎用 Muon</b><br>从头预训练时 Muon 可达约 2× 计算效率；但 Moonshot 实证发现，若微调一个由 AdamW 预训练的开源权重，中途切换 Muon 并无显著优势，继续使用 AdamW 仍是更稳妥的默认选择。</div></div>
+</div>
 <a href="#contents">↑ 返回本篇目录</a>
 </section>
       <p class="reader-bridge">优化器还得保存动量、二阶矩等状态。下一篇用这份显存账单引出数据并行、梯度通信与状态分片。</p>
