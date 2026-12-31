@@ -1,11 +1,7 @@
 *{box-sizing:border-box}
 :root{
   --gold:#e0bb7e;
-  --gold-soft:rgba(224,187,126,.14);
-  --teal:#90d7c2;
-  --rule:#ffffff28;
   --edge:6vw;
-  --glass:rgba(8,12,20,.64);
 }
 html{scroll-behavior:smooth}
 body{
@@ -31,7 +27,7 @@ a:hover,.active,small{color:var(--gold)}
   position:absolute;
   inset:-6%;
   background:url(space.webp) center/cover no-repeat;
-  opacity:.82;
+  opacity:.72;
   will-change:transform,opacity,filter;
   animation:drift 26s linear infinite alternate;
 }
@@ -69,10 +65,10 @@ a:hover,.active,small{color:var(--gold)}
 }
 .ring-planet{
   position:absolute;
-  left:-3vw;
-  top:12vh;
-  width:min(36vw,430px);
-  opacity:.92;
+  left:63vw;
+  top:5vh;
+  width:23vw;
+  opacity:.37;
   will-change:transform;
 }
 
@@ -117,22 +113,12 @@ a:hover,.active,small{color:var(--gold)}
   box-shadow:0 0 14px 4px rgba(144,200,255,.6),0 0 56px 18px rgba(102,156,238,.25);
 }
 
-.stars{position:absolute;inset:0;overflow:hidden;will-change:transform}
+.stars{opacity:.64;position:absolute;inset:0;overflow:hidden;will-change:transform}
 .stars:before,.stars:after{content:"";position:absolute;inset:-256px -384px;background:url(stars.svg) repeat;animation:pass 22s linear infinite}
 .stars:after{background-size:576px 384px;opacity:.85;animation:near 11s linear infinite}
 @keyframes pass{from{transform:translate(-192px,-128px)}to{transform:translate(192px,128px)}}
 @keyframes near{from{transform:translate(-288px,-192px)}to{transform:translate(288px,192px)}}
 
-.probe{
-  position:absolute;
-  left:73%;
-  top:49%;
-  width:min(66vw,108vh);
-  transform:translate(-50%,-50%);
-  transform-origin:center center;
-  will-change:transform,opacity,left,top;
-  filter:drop-shadow(0 18px 42px rgba(0,0,0,.58));
-}
 .paused .stars:before,.paused .stars:after,.paused .sky{animation-play-state:paused}
 
 /* 顶部固定导航 */
@@ -145,48 +131,12 @@ a:hover,.active,small{color:var(--gold)}
   justify-content:space-between;
   padding:0 var(--edge);
   height:74px;
-  background:linear-gradient(180deg,rgba(6,9,14,.86) 0%,rgba(6,9,14,.36) 72%,transparent 100%);
-  backdrop-filter:blur(6px);
+  background:linear-gradient(to bottom,#03061175,transparent);
+  text-shadow:0 1px 3px #02040a,0 0 6px #01020a;
 }
 .brand{display:flex;align-items:center;font:18px Georgia,serif;letter-spacing:.23em;gap:12px}
 .brand svg{width:38px;color:var(--gold)}
 .site-header nav{display:flex;align-items:center;gap:2.8vw;letter-spacing:.14em;font-size:14px}
-
-/* 右侧极简航段坐标 */
-.waypoint-rail{
-  position:fixed;
-  right:2.4vw;
-  top:50%;
-  transform:translateY(-50%);
-  z-index:15;
-  display:flex;
-  flex-direction:column;
-  gap:16px;
-}
-.waypoint-rail a{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  font-size:11px;
-  letter-spacing:.14em;
-  color:rgba(245,242,234,.45);
-}
-.waypoint-rail a span{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px}
-.waypoint-rail a em{font-style:normal}
-.waypoint-rail a::before{
-  content:"";
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  border:1px solid rgba(245,242,234,.45);
-  transition:all .25s;
-}
-.waypoint-rail a.active{color:var(--gold)}
-.waypoint-rail a.active::before{
-  background:var(--gold);
-  border-color:var(--gold);
-  box-shadow:0 0 10px rgba(224,187,126,.75);
-}
 
 /* 首屏 Hero */
 .voyage-hero{
@@ -203,17 +153,6 @@ a:hover,.active,small{color:var(--gold)}
   height:100%;
   display:block;
   pointer-events:none;
-}
-.record{
-  position:absolute;
-  bottom:7%;
-  left:var(--edge);
-  width:68px;
-  aspect-ratio:1;
-  border-radius:50%;
-  background:radial-gradient(circle,#100f0b 3%,transparent 4% 18%,#342616 19%,transparent 20%),repeating-radial-gradient(circle,transparent 0 1px,#160e0260 1.3px 2px),repeating-conic-gradient(from 25deg,#654221,#ffdf90 45deg,#a77237 75deg,#f6d993 99deg,#654221 145deg);
-  box-shadow:0 0 35px #ffbb441f;
-  border:1px solid #ca9956;
 }
 .scroll-cue{
   position:absolute;
@@ -238,213 +177,6 @@ a:hover,.active,small{color:var(--gold)}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
 .paused .scroll-cue i{animation:none}
 
-/* 航段 1：开放式新星域 + 旅行者白色粒子尾迹与三大章节节点 */
-.voyage-section{
-  position:relative;
-  z-index:2;
-  scroll-margin-top:82px;
-}
-.route-sector{
-  width:min(1080px,90%);
-  margin:0 auto;
-  padding:96px 0 72px;
-  min-height:92svh;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-}
-.route-header{
-  max-width:560px;
-  margin-bottom:26px;
-}
-.route-header h2{
-  margin:8px 0 10px;
-  font:normal clamp(30px,3.8vw,46px)/1.22 'Songti SC','Noto Serif CJK SC',SimSun,serif;
-  letter-spacing:.08em;
-  color:#f5f2ea;
-}
-.route-sub{
-  margin:0;
-  font-size:15px;
-  color:#c5ccd8;
-}
-
-.trail-stage{
-  position:relative;
-  width:100%;
-  height:480px;
-  margin:8px 0 18px;
-}
-#trail-canvas{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  display:block;
-  pointer-events:none;
-}
-.trail-node{
-  position:absolute;
-  display:flex;
-  align-items:flex-start;
-  gap:16px;
-  width:min(330px,38vw);
-  transform:translate(-14px,-14px);
-  z-index:3;
-}
-/* 三个大章节节点精确锚定在 S 型白色粒子尾迹上 */
-.node-1{left:12%;top:16%}
-.node-2{left:41%;top:48%}
-.node-3{left:63%;top:76%}
-
-.node-beacon{
-  position:relative;
-  flex:0 0 auto;
-  width:16px;
-  height:16px;
-  margin-top:6px;
-  border-radius:50%;
-  background:#ffffff;
-  box-shadow:
-    0 0 0 4px rgba(255,255,255,.18),
-    0 0 18px 4px rgba(255,255,255,.78),
-    0 0 34px 10px rgba(224,187,126,.42);
-  transition:transform .25s,box-shadow .25s;
-}
-.trail-node:hover .node-beacon{
-  transform:scale(1.28);
-  box-shadow:
-    0 0 0 6px rgba(224,187,126,.28),
-    0 0 22px 6px rgba(255,255,255,.95),
-    0 0 42px 14px rgba(224,187,126,.65);
-}
-.node-card{
-  padding:14px 18px;
-  border-radius:9px;
-  background:rgba(8,13,22,.68);
-  backdrop-filter:blur(8px);
-  border:1px solid rgba(255,255,255,.18);
-  transition:border-color .25s,background-color .25s,transform .25s;
-}
-.trail-node:hover .node-card{
-  border-color:var(--gold);
-  background:rgba(13,20,33,.86);
-  transform:translateY(-2px);
-}
-.node-idx{
-  display:block;
-  font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;
-  letter-spacing:.18em;
-  color:var(--gold);
-  margin-bottom:4px;
-}
-.node-card h3{
-  margin:0 0 6px;
-  font:600 21px/1.3 'Songti SC','Noto Serif CJK SC',SimSun,serif;
-  color:#f8f5ee;
-  letter-spacing:.06em;
-}
-.node-card h3 i{
-  font-style:normal;
-  color:var(--gold);
-  font-size:16px;
-  margin-left:6px;
-}
-.node-card p{
-  margin:0;
-  font-size:13px;
-  line-height:1.65;
-  color:#c0c8d6;
-}
-.route-footer{
-  display:flex;
-  align-items:center;
-  gap:24px;
-  flex-wrap:wrap;
-  margin-top:12px;
-}
-
-/* 航段 2 与 航段 3 卡片 */
-.stage-card{
-  background:var(--glass);
-  backdrop-filter:blur(10px);
-  border:1px solid var(--rule);
-  border-radius:12px;
-  padding:clamp(24px,3.6vw,42px);
-  box-shadow:0 24px 64px rgba(0,0,0,.42);
-}
-.projects-section{
-  width:min(980px,90%);
-  margin:0 auto;
-  padding:64px 0 44px;
-}
-.project-grid{
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:16px;
-  margin-top:24px;
-}
-.project-card{
-  display:flex;
-  flex-direction:column;
-  gap:10px;
-  padding:20px;
-  border-radius:8px;
-  background:rgba(15,21,31,.76);
-  border:1px solid rgba(255,255,255,.14);
-}
-a.project-card:hover{
-  transform:translateY(-3px);
-  border-color:var(--gold);
-  background:rgba(21,28,40,.92);
-}
-.project-card.placeholder{
-  border-style:dashed;
-  border-color:rgba(255,255,255,.16);
-  background:rgba(13,18,27,.46);
-}
-.project-meta{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  font-size:11px;
-  font-family:ui-monospace,Menlo,Consolas,monospace;
-}
-.project-status{color:rgba(245,242,234,.55)}
-.project-status.live{color:var(--teal)}
-.project-lang{color:var(--gold);opacity:.85}
-.project-card h3{margin:2px 0 0;font:600 18px/1.35 Georgia,"PingFang SC",serif;color:#f5f2ea}
-.project-card p{margin:0;font-size:13.5px;line-height:1.72;color:#b9c1cf;flex:1}
-.project-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.project-tags span{
-  display:inline-block;
-  margin:0;
-  padding:2px 8px;
-  font-size:11px;
-  line-height:1.5;
-  border-radius:4px;
-  background:rgba(224,187,126,.1);
-  color:var(--gold);
-  border:1px solid rgba(224,187,126,.22);
-}
-
-/* 航段 3：个人经历 */
-.page.voyage-section{
-  width:min(980px,90%);
-  margin:0 auto;
-  padding:52px 0 110px;
-}
-.journey-card .back{float:right;font-size:13px;color:#b7becb}
-.journey-card .back:hover{color:var(--gold)}
-.journey-card small{display:block;font:12px/1.5 ui-monospace,Menlo,sans-serif;letter-spacing:.19em;margin-bottom:6px;color:var(--gold)}
-.journey-card h2{font:normal clamp(30px,3.6vw,44px)/1.25 'Songti SC','Noto Serif CJK SC',SimSun,serif;letter-spacing:.08em;margin:10px 0 24px}
-.journey-card section{display:flex;align-items:baseline;border-top:1px solid var(--rule);padding:20px 0;gap:5%;font-size:17px}
-.journey-card h3,.journey-card em{color:var(--gold);font:normal 14px sans-serif;letter-spacing:.1em;min-width:22%}
-.journey-card em{margin-right:24px}
-.journey-card section p{margin:8px 0}
-.journey-card section span{display:block;font:14px/1.8 sans-serif;color:#b2b5bd;margin-top:5px}
-
 /* 右下角暂停按钮 */
 .motion-toggle{
   position:fixed;
@@ -454,52 +186,103 @@ a.project-card:hover{
   width:42px;
   height:42px;
   border-radius:50%;
-  background:rgba(8,12,20,.64);
-  backdrop-filter:blur(8px);
+  background:none;
   color:#f5f2ea;
-  border:1px solid rgba(255,255,255,.32);
+  border:1px solid #fff5;
   cursor:pointer;
   font-size:15px;
 }
 .motion-toggle:hover{border-color:var(--gold);color:var(--gold)}
 
-@media(max-width:1100px){
-  .waypoint-rail{display:none}
-  .project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .node-1{left:6%;top:12%}
-  .node-2{left:32%;top:44%}
-  .node-3{left:54%;top:74%}
+/* 航天器模型与首屏日出 */
+.ship,.horizon{position:absolute;inset:0}
+.ship{mask-image:linear-gradient(180deg,#0003 0,#0005 6%,#000 14%)}
+.ship canvas,.ship img{position:absolute;inset:0;display:block;width:100%}
+.ship canvas{height:100%}
+.ship img{aspect-ratio:1;object-fit:contain;will-change:transform}
+.ship img[hidden]{display:none}
+.horizon{
+  background:url(assets/earth-sunrise.webp) center/100% 100% no-repeat;
+  will-change:transform,opacity;
 }
-@media(max-width:740px){
-  .site-header{height:60px;padding:0 5vw}
-  .brand{font-size:14px;gap:6px;letter-spacing:.14em}
-  .brand svg{width:30px}
-  .site-header nav{gap:14px;font-size:12px;letter-spacing:.05em}
-  .probe{width:min(104vw,64svh)}
-  .record{bottom:6%;width:46px}
-  .scroll-cue{bottom:6%;font-size:11px}
-  .route-sector{padding:78px 0 48px;min-height:auto}
-  .trail-stage{
-    height:auto;
-    display:flex;
-    flex-direction:column;
-    gap:20px;
-    padding:8px 0 8px 24px;
-  }
-  .trail-node{
-    position:relative;
-    left:auto!important;
-    top:auto!important;
-    width:100%;
-    transform:none;
-  }
-  .node-card{flex:1}
-  .stage-card{padding:20px 16px}
-  .project-grid{grid-template-columns:1fr}
-  .journey-card section{display:block}
-  .journey-card section span{font-size:13px}
-  .motion-toggle{right:16px;bottom:18px;width:38px;height:38px;font-size:13px}
+@media(max-aspect-ratio:1/1){
+ .horizon{background-image:url(assets/earth-sunrise-portrait.webp)}
 }
+
+[data-section]{position:relative;min-height:100svh;z-index:2}
+.voyage-hero{min-height:max(540px,100svh)}
+
+.scene{position:absolute;top:50%;left:10%;width:42%;transform:translateY(-50%);text-shadow:0 2px 12px #050812}
+.scene h2{font:normal clamp(36px,4vw,68px)/1.3 'Songti SC','Noto Serif CJK SC',SimSun,serif;letter-spacing:.055em;margin:0 0 5vh}
+.scene b{font-size:clamp(18px,1.55vw,28px);font-weight:500;letter-spacing:.03em}
+.scene span{display:block;color:#bcc3ce;font-size:clamp(13px,1.05vw,18px);margin-top:5px}
+.scene small{font-size:.74em;margin-left:1em;color:#d7b785}
+.route{left:9%;width:66%}
+.orbit{height:51vh;position:relative}
+.orbit canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.orbit a{display:block;position:absolute;padding:0 0 0 19px;white-space:nowrap}
+.orbit a::before{content:'';position:absolute;width:8px;height:8px;border-radius:50%;background:#fff2cf;box-shadow:0 0 9px #ffdf9f,0 0 20px #ffda95;left:-4px;top:10px}
+.orbit a:nth-of-type(1){top:8%;left:10%}
+.orbit a:nth-of-type(2){top:43%;left:36%}
+.orbit a:nth-of-type(3){top:80%;left:17%}
+.orbit a span{font-size:clamp(12px,1vw,15px)}
+.projects{left:53%;width:36%}
+.projects>a,.projects>div{display:block;margin:0 0 3.8vh}
+.projects>a b,.journey dt,.journey a{color:var(--gold)}
+.projects>a:hover b,.journey a:hover{color:white}
+.journey dl{display:grid;grid-template-columns:7em 1fr;gap:3.5vh 0;margin:0 0 5vh;font-size:clamp(16px,1.45vw,24px);line-height:1.85}
+.journey dt,.journey a{font-size:14px;letter-spacing:.1em;line-height:2.6}
+.journey dd{margin:0}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ .scene{top:64%;left:8%;width:85%}
+ .scene h2{margin-bottom:3vh;font-size:clamp(26px,7vw,38px)}
+ .orbit{height:36vh}
+ .orbit a:nth-of-type(1){left:7%;top:6%}
+ .orbit a:nth-of-type(2){left:24%;top:42%}
+ .orbit a:nth-of-type(3){left:10%;top:78%}
+ .scene b{font-size:17px}
+ .scene span{font-size:12px;margin-top:2px}
+ .scene small{font-size:10px}
+ .projects>a,.projects>div{margin-bottom:2.6vh}
+ .journey dl{font-size:15px;grid-template-columns:5.3em 1fr;gap:2vh;margin-bottom:2vh}
+ .journey dt,.journey a{font-size:12px}
+ .site-header{height:60px;padding:0 5vw}
+ .site-header nav{gap:10px;font-size:12px;letter-spacing:.05em}
+ .scroll-cue{bottom:6%;font-size:11px}
+ .brand{font-size:12px;letter-spacing:.12em;gap:6px}
+ .brand svg{width:24px}
+ .motion-toggle{width:36px;height:36px;bottom:16px;right:5vw}
+ .ring-planet{left:4%;top:10vh}
+}
+@media(max-height:650px){
+ .scene h2{font-size:26px;margin-bottom:14px}
+ .scene b{font-size:16px}
+ .scene span{font-size:12px;margin:0}
+ .journey dl{line-height:1.55;font-size:14px;gap:12px}
+ .scene small{font-size:10px}
+}
+
+.route h2{margin-bottom:2vh}
+
+/* 金唱片导航 */
+.waypoint-rail{position:fixed;top:50%;z-index:15;display:flex;flex-direction:column;transform:translateY(-50%);right:calc(2.4vw - 10px);gap:4px;--disc:26px}
+.waypoint-rail a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;outline-offset:-1px}
+.waypoint-rail a::before,.waypoint-rail a.active::before{
+ content:"";width:var(--disc);height:var(--disc);border-radius:50%;border:1px solid #f5d391;
+ background:radial-gradient(circle,#21190c 0 7%,#ffe3a0 8% 13%,#87541d 14% 19%,#f2bd61 20% 23%,transparent 24%),
+ repeating-radial-gradient(circle,transparent 0 1.05px,#32170072 1.3px 1.75px),
+ conic-gradient(from 20deg,#ad6d27,#ffeba8 12%,#bc8436 22%,#f6ce75 32%,#935720 44%,#ffdd8b 55%,#fff5c3 63%,#b1772c 72%,#f5c36a 81%,#fff2b8 90%,#ad6d27);
+ opacity:.55;transform:scale(.59);box-shadow:0 1px 7px #000;transition:transform .35s,opacity .35s,box-shadow .35s
+}
+.waypoint-rail a.active::before{opacity:1;transform:scale(1);box-shadow:0 0 15px #e2ad504d,0 0 0 3px #0b0d12b3,0 0 0 4px #dfbb7f6e}
+.waypoint-rail a:focus-visible{outline:1px solid #ffd68b}
+@media(hover:hover){.waypoint-rail a:not(.active):hover::before{opacity:.92;transform:scale(.82)}}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ .waypoint-rail{right:0;--disc:18px;gap:0}
+ .waypoint-rail a{width:36px;height:39px}
+}
+@media(prefers-reduced-motion:reduce){.waypoint-rail a::before,.waypoint-rail a.active::before{transition:none}}
+
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .sky,.stars:before,.stars:after,.scroll-cue i{animation:none}

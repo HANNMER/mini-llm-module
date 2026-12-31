@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HANNMER · Voyager</title>
-  <link rel="stylesheet" href="main.css?v=3">
-  <link rel="stylesheet" href="track.css">
+  <link rel="stylesheet" href="main.css?v=4">
 </head>
 <body>
   <!-- 固定宇宙舞台：四段不同星域背景 + 变速巡航的旅行者一号 -->
@@ -42,7 +41,10 @@
     </div>
 
     <div class="stars" id="stars-layer"></div>
-    <img class="probe" id="probe" src="probe.webp" alt="">
+    <div class="horizon"></div>
+    <div class="ship">
+      <img id="probe" src="probe.webp" alt="">
+    </div>
   </div>
 
   <!-- 顶部固定导航 -->
@@ -57,142 +59,63 @@
     </a>
     <nav aria-label="主导航">
       <a href="#notes" data-nav="notes">学习笔记</a>
-      <a href="#projects" data-nav="projects">开源项目</a>
+      <a href="#projects" data-nav="projects">项目</a>
       <a href="#journey" data-nav="journey">个人经历</a>
     </nav>
   </header>
 
   <!-- 右侧极简航段坐标指示 -->
-  <aside class="waypoint-rail" aria-label="航段进度">
-    <a href="#home" data-wp="home" class="active"><span>01</span><em>启航</em></a>
-    <a href="#notes" data-wp="notes"><span>02</span><em>航线</em></a>
-    <a href="#projects" data-wp="projects"><span>03</span><em>前哨</em></a>
-    <a href="#journey" data-wp="journey"><span>04</span><em>轨迹</em></a>
-  </aside>
+  <nav class="waypoint-rail" aria-label="航段导航">
+    <a href="#home" data-wp="home" class="active" aria-label="启航" title="启航"></a>
+    <a href="#notes" data-wp="notes" aria-label="大模型学习航线" title="大模型学习航线"></a>
+    <a href="#projects" data-wp="projects" aria-label="GitHub 项目" title="GitHub 项目"></a>
+    <a href="#journey" data-wp="journey" aria-label="个人经历" title="个人经历"></a>
+  </nav>
 
   <!-- 航段 0：首屏 Hero（单字「涵」× 适度加粗 Rahull 星尘 Voyager） -->
   <section class="voyage-hero" id="home" data-section="home">
     <h1 class="sr-only">HANNMER · 涵 · Voyager</h1>
     <canvas id="voyager-canvas" aria-hidden="true"></canvas>
-    <div class="record" aria-hidden="true"></div>
     <a class="scroll-cue" href="#notes" aria-label="向下滚动进入大模型学习航线">
-      <span>向下滚动 · 开启航程</span>
       <i aria-hidden="true">↓</i>
     </a>
   </section>
 
-  <!-- 航段 1：进入新星域 · 旅行者白色粒子尾迹与三大章节节点（仅放大章节标题） -->
-  <section class="voyage-section route-sector" id="notes" data-section="notes">
-    <div class="route-header">
-      <p class="track-label">WAYPOINT 01 / NEW SECTOR · 星际航线</p>
-      <h2>大模型学习航线</h2>
-      <p class="route-sub">沿着旅行者划过的粒子尾迹，依次跨越三大核心章节。</p>
+<section id="notes" data-section="notes">
+  <div class="scene route">
+    <h2>大模型学习航线</h2>
+    <div class="orbit">
+      <canvas aria-hidden="true"></canvas>
+      <a href="notes/transformer-w1.html"><b>模型架构</b><span>Transformer · RoPE · GQA</span></a>
+      <a href="notes/week4-optimizer-and-adamw.html"><b>模型训练</b><span>AdamW · Muon · FSDP</span></a>
+      <a href="notes/llm-inference-deployment-notes.html"><b>推理与部署</b><span>KV Cache · vLLM · SGLang</span></a>
     </div>
-
-    <div class="trail-stage" id="trail-stage">
-      <!-- 白色粒子聚集 + 推进器烟带尾迹画布 -->
-      <canvas id="trail-canvas" aria-hidden="true"></canvas>
-
-      <!-- 轨迹上的 3 个大章节节点（不堆砌小章节，便于后续持续扩展） -->
-      <a class="trail-node node-1" href="notes/transformer-w1.html">
-        <span class="node-beacon" aria-hidden="true"></span>
-        <div class="node-card">
-          <span class="node-idx">CHAPTER 01</span>
-          <h3>模型架构 <i aria-hidden="true">→</i></h3>
-          <p>从 Token 信息交换、Attention 到现代 Transformer 核心组件。</p>
-        </div>
-      </a>
-
-      <a class="trail-node node-2" href="notes/week4-optimizer-and-adamw.html">
-        <span class="node-beacon" aria-hidden="true"></span>
-        <div class="node-card">
-          <span class="node-idx">CHAPTER 02</span>
-          <h3>模型训练 <i aria-hidden="true">→</i></h3>
-          <p>从 SGD、AdamW、Muon 优化几何到多卡分布式与显存分片。</p>
-        </div>
-      </a>
-
-      <a class="trail-node node-3" href="notes/llm-inference-deployment-notes.html">
-        <span class="node-beacon" aria-hidden="true"></span>
-        <div class="node-card">
-          <span class="node-idx">CHAPTER 03</span>
-          <h3>推理与部署 <i aria-hidden="true">→</i></h3>
-          <p>从 GPU 访存、FlashAttention 到 vLLM / SGLang 调度与并行。</p>
-        </div>
-      </a>
-    </div>
-
-    <div class="route-footer">
-      <a class="track-start" href="notes/transformer-w1.html">从第一章启程 <span aria-hidden="true">→</span></a>
-      <a class="track-source" href="https://github.com/HANNMER/mini-llm-module" target="_blank" rel="noopener">在 GitHub 查看源码实现 ↗</a>
-    </div>
-  </section>
-
-  <!-- 航段 2：深空前哨站 · GitHub 项目展示 -->
-  <section class="voyage-section projects-section" id="projects" data-section="projects">
-    <div class="stage-card">
-      <div class="track-intro">
-        <p class="track-label">WAYPOINT 02 / OPEN SOURCE 前哨站</p>
-        <h2>GitHub 项目</h2>
-        <p>把学习笔记里的每一行公式落成可运行、可复现的极简代码模块，持续扩充深空工程前哨。</p>
-      </div>
-      <div class="project-grid">
-        <a class="project-card" href="https://github.com/HANNMER/mini-llm-module" target="_blank" rel="noopener">
-          <div class="project-meta">
-            <span class="project-status live">进行中 · 公开仓库</span>
-            <span class="project-lang">PyTorch · HTML/SVG</span>
-          </div>
-          <h3>mini-llm-module <span aria-hidden="true">↗</span></h3>
-          <p>从零手写现代 Transformer 核心组件（MHA、RoPE、RMSNorm、SwiGLU、GQA、Muon），配套完整数学推导、实例化 SVG 示意图与 Voyager 学习航线站。</p>
-          <div class="project-tags">
-            <span>Transformer</span><span>Optimizer</span><span>Distributed</span><span>Inference</span>
-          </div>
-        </a>
-
-        <div class="project-card placeholder">
-          <div class="project-meta">
-            <span class="project-status">航点预留 · 02</span>
-            <span class="project-lang">LLM Inference</span>
-          </div>
-          <h3>推理引擎与算子实验</h3>
-          <p>围绕 KV Cache 分页管理、FlashAttention 分块与异步调度开展的轻量实验项目，整理完成后将同步开源至此航点。</p>
-          <div class="project-tags">
-            <span>vLLM</span><span>SGLang</span><span>Kernel</span>
-          </div>
-        </div>
-
-        <div class="project-card placeholder">
-          <div class="project-meta">
-            <span class="project-status">航点预留 · 03</span>
-            <span class="project-lang">Agent · Video</span>
-          </div>
-          <h3>AI 智能体与视频生成工作流</h3>
-          <p>结合过往视频工作流实习与剪辑经验，探索多模态 Agent 编排与自动化视频生成管线，敬请期待。</p>
-          <div class="project-tags">
-            <span>Agentic AI</span><span>Video Workflow</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 航段 3：日球层之外 · 个人经历（保留 <main id="journey"> 锚点与结构） -->
-  <main class="voyage-section page" id="journey" data-section="journey">
-    <div class="stage-card journey-card">
-      <a class="back" href="#home">↑ 返回启航点</a>
-      <small>WAYPOINT 03　 /　 HANNMER · 涵</small>
-      <h2>个人经历</h2>
-      <section><h3>教育经历</h3><div><p><em>硕士</em>应用统计</p><p><em>本科</em>数学与应用数学</p></div></section>
-      <section><h3>实习经历</h3><div><p>视频工作流</p><span>最近一次实习涉及视频工作流，我也有个人视频剪辑经历。</span></div></section>
-      <section><h3>求职关注方向</h3><div><p>大模型算法、训练与推理优化</p><p>AI 应用开发、智能体与视频生成工作流</p><p>推荐、搜索与机器学习算法</p></div></section>
-    </div>
-  </main>
-
+  </div>
+</section>
+<section id="projects" data-section="projects">
+  <div class="scene projects">
+    <h2>GitHub 项目</h2>
+    <a href="https://github.com/HANNMER/mini-llm-module" target="_blank" rel="noopener"><b>mini-llm-module　↗</b><span>用 PyTorch 从零实现 Transformer 组件与优化器。</span></a>
+    <div><b>推理引擎与算子实验</b><small>筹备中</small><span>KV Cache 分页、FlashAttention 与异步调度</span></div>
+    <div><b>智能体与视频生成工作流</b><small>筹备中</small><span>多模态 Agent 编排与自动化视频生成</span></div>
+  </div>
+</section>
+<section id="journey" data-section="journey">
+  <div class="scene journey">
+    <h2>个人经历</h2>
+    <dl>
+      <dt>教育</dt><dd>应用统计 · 硕士<br>数学与应用数学 · 本科</dd>
+      <dt>实习</dt><dd>视频工作流<span>有个人视频剪辑经历</span></dd>
+      <dt>求职方向</dt><dd>大模型训练与推理优化<br>AI 应用、智能体与视频生成<br>推荐、搜索与机器学习</dd>
+    </dl>
+    <a href="#home">↑　回到启航点</a>
+  </div>
+</section>
   <!-- 固定右下角：暂停/播放航行动画 -->
   <button class="motion-toggle" id="motion-toggle" aria-label="暂停航行动画" title="暂停航行动画">Ⅱ</button>
 
-  <script src="voyager-points.js?v=2"></script>
-  <script src="track.js"></script>
-  <script src="main.js?v=3"></script>
+  <script src="voyager-points.js?v=2" defer></script>
+  <script src="assets/voyager-renderer.js" defer></script>
+  <script src="main.js?v=4" defer></script>
 </body>
 </html>
