@@ -208,7 +208,7 @@ a:hover { color: #f4d7a4; }
 .diagram-cap { padding: 5px 12px 8px; margin-bottom: 0; }
 .note-article figure.note-figure { padding: 14px 14px 10px; }
 .note-figure svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; font-variant-numeric: tabular-nums; }
-.note-figure figcaption { margin-top: 8px; color: var(--ink-faint); font-size: 13.5px; line-height: 1.6; text-align: center; }
+.note-figure figcaption { margin-top: 8px; color: var(--ink-faint); font-size: 13.5px; line-height: 1.6; text-align: left; }
 
 .grid { display: grid; gap: 6px; margin: 14px 0; }
 .row { display: grid; grid-template-columns: minmax(66px, .23fr) minmax(0, 1fr); gap: 10px; padding: 10px 12px; border-radius: 4px; background: var(--panel); }

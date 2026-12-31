@@ -161,13 +161,13 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   </div>
 
   <figure class="note-figure">
-    <svg viewBox="0 0 500 328" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rope-subspace-title rope-subspace-desc">
+    <svg viewBox="0 0 500 314" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rope-subspace-title rope-subspace-desc">
       <title id="rope-subspace-title">RoPE 示意图：d 维向量切分为二维子空间并按不同频率独立旋转</title>
-      <desc id="rope-subspace-desc">上部展示 d=64 维投影向量 W_{q,k}xₘ 被切分为 32 个互不干扰的二维对，如第 0 对 (x₀,x₁)、第 16 对 (x₃₂,x₃₃) 与第 31 对 (x₆₂,x₆₃)。中部展示每个二维对在各自的二维坐标平面内做正交旋转：虚线为原坐标轴与原向量，着色旋转框与实线箭头为旋转 mθᵢ 后的结果。高频对 i=0 每步旋转快、分辨近邻；中频对 i=16 转速适中、分辨段落；低频对 i=31 极慢，在长度 L=512 内仅转 3.9°。底部说明各子空间合成为分块对角旋转矩阵 Rₘ，点积时 RₘᵀRₙ 抵消绝对位置，仅保留相对位移 R_{n−m}。</desc>
+      <desc id="rope-subspace-desc">上部展示 d=64 维投影向量 W_{q,k}xₘ 被切分为 32 个互不干扰的二维对，如第 0 对 (x₀,x₁)、第 16 对 (x₃₂,x₃₃) 与第 31 对 (x₆₂,x₆₃)。中部展示每个二维对在各自的二维坐标平面内做正交旋转：虚线为原坐标轴与原向量，着色旋转框与实线箭头为旋转 mθᵢ 后的结果。按 θᵢ = 10000^(−2i/d)，索引越小频率越高、旋转越快（i=0 辨近邻），索引越大频率越低、旋转越慢（i=31 在 L=512 内仅转 3.9°）。底部公式说明各子空间合成为分块对角矩阵 Rₘ，点积时 RₘᵀRₙ 抵消绝对位置，仅保留相对位移 R_{n−m}。</desc>
 
       <!-- 上部：d 维向量切分为 d/2 个二维对 -->
       <g id="vector-slice">
-        <text x="250" y="20" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--track-ink, #eeeae1)">将 d 维向量 W<tspan baseline-shift="sub" font-size="9.5">q,k</tspan>x<tspan baseline-shift="sub" font-size="9.5">m</tspan> 切成 d/2 个二维对（各对独立旋转）</text>
+        <text x="250" y="20" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--track-ink, #eeeae1)">将 d 维向量 W<tspan baseline-shift="sub" font-size="9.5">q,k</tspan>x<tspan baseline-shift="sub" font-size="9.5">m</tspan> 切成 d/2 个二维对（虚线原向量 → 实线旋转后）</text>
 
         <!-- 向量外框 -->
         <rect x="40" y="30" width="420" height="36" rx="5" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1.2"/>
@@ -215,26 +215,21 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <text x="87" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--teal, #90d7c2)">子空间 0 · 高频</text>
         <text x="87" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₀ = 1.0（转得快）</text>
 
-        <!-- 原坐标平面与虚线轴（原点在 66, 218） -->
         <rect x="66" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
         <line x1="66" y1="218" x2="132" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
         <line x1="66" y1="218" x2="66" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
 
-        <!-- 旋转 -52° 后的着色平面与实线新轴 -->
         <g transform="translate(66 218) rotate(-52)">
           <rect x="0" y="-58" width="58" height="58" fill="var(--teal-soft, #162d2b)" fill-opacity="0.72"/>
           <line x1="0" y1="0" x2="64" y2="0" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
           <line x1="0" y1="0" x2="0" y2="-64" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
-          <!-- 旋转后的向量（原角度 22°，现随平面转到 74°） -->
           <line x1="0" y1="0" x2="50" y2="-20" stroke="var(--teal, #90d7c2)" stroke-width="2.3"/>
           <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--teal, #90d7c2)"/>
         </g>
 
-        <!-- 原向量（未旋转，22°：55*cos22=51, 55*sin22=20.6） -->
         <line x1="66" y1="218" x2="115" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
         <circle cx="117" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
 
-        <!-- 角度弧线 0° -> 52° (r=26) -->
         <path d="M 92 218 A 26 26 0 0 0 82 197.5" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="1.7"/>
         <text x="108" y="211" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--teal, #90d7c2)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₀</text>
         <circle cx="66" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
@@ -248,12 +243,10 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <text x="250" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--indigo, #b5c7fa)">子空间 16 · 中频</text>
         <text x="250" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₁₆ = 0.01（中速）</text>
 
-        <!-- 原坐标平面与虚线轴（原点在 226, 218） -->
         <rect x="226" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
         <line x1="226" y1="218" x2="292" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
         <line x1="226" y1="218" x2="226" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
 
-        <!-- 旋转 -24° 后的着色平面与实线新轴 -->
         <g transform="translate(226 218) rotate(-24)">
           <rect x="0" y="-58" width="58" height="58" fill="var(--indigo-soft, #202b46)" fill-opacity="0.72"/>
           <line x1="0" y1="0" x2="64" y2="0" stroke="var(--indigo, #b5c7fa)" stroke-width="1.3"/>
@@ -262,11 +255,9 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
           <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--indigo, #b5c7fa)"/>
         </g>
 
-        <!-- 原向量（未旋转，22°） -->
         <line x1="226" y1="218" x2="275" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
         <circle cx="277" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
 
-        <!-- 角度弧线 0° -> 24° (r=32) -->
         <path d="M 258 218 A 32 32 0 0 0 255.2 205" fill="none" stroke="var(--indigo, #b5c7fa)" stroke-width="1.7"/>
         <text x="278" y="213" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--indigo, #b5c7fa)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₁₆</text>
         <circle cx="226" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
@@ -280,12 +271,10 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <text x="413" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">子空间 31 · 低频</text>
         <text x="413" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₃₁ = 1.3e-4（极慢）</text>
 
-        <!-- 原坐标平面与虚线轴（原点在 384, 218） -->
         <rect x="384" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
         <line x1="384" y1="218" x2="450" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
         <line x1="384" y1="218" x2="384" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
 
-        <!-- 旋转 -7° 后的着色平面与实线新轴 -->
         <g transform="translate(384 218) rotate(-7)">
           <rect x="0" y="-58" width="58" height="58" fill="var(--amber-soft, #342a1e)" fill-opacity="0.72"/>
           <line x1="0" y1="0" x2="64" y2="0" stroke="var(--amber, #e0bb7e)" stroke-width="1.3"/>
@@ -294,11 +283,9 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
           <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--amber, #e0bb7e)"/>
         </g>
 
-        <!-- 原向量（未旋转，22°） -->
         <line x1="384" y1="218" x2="433" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
         <circle cx="435" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
 
-        <!-- 微小角度标注 -->
         <path d="M 424 218 A 40 40 0 0 0 423.7 213.1" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="1.8"/>
         <text x="444" y="213" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₃₁</text>
         <circle cx="384" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
@@ -306,14 +293,13 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
         <text x="413" y="256" text-anchor="middle" font-size="11" fill="var(--amber, #e0bb7e)">L=512 仅 3.9° · 外推瓶颈</text>
       </g>
 
-      <!-- 底部收束条：分块对角矩阵与相对位移性质 -->
+      <!-- 底部单行公式条 -->
       <g id="rope-summary">
-        <rect x="10" y="278" width="480" height="40" rx="6" fill="var(--amber-soft, #342a1e)" fill-opacity="0.55" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
-        <text x="250" y="295" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">Rₘ = diag(R(mθ₀), …, R(mθ₃₁))　⇒　qₘᵀkₙ 中 RₘᵀRₙ = Rₙ₋ₘ</text>
-        <text x="250" y="311" text-anchor="middle" font-size="11" fill="var(--ink-soft, #c4c9d2)">虚线为原向量，实线为旋转后向量：各二维对只在同一子空间内保长旋转，点积时绝对位置相消</text>
+        <rect x="10" y="278" width="480" height="28" rx="6" fill="var(--amber-soft, #342a1e)" fill-opacity="0.55" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
+        <text x="250" y="296" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">Rₘ = diag(R(mθ₀), …, R(mθ₃₁))　⇒　qₘᵀkₙ 中 RₘᵀRₙ = Rₙ₋ₘ</text>
       </g>
     </svg>
-    <figcaption>RoPE 示意图：d 维向量被切分为 d/2 个二维子空间，各子空间按不同频率 θᵢ 独立旋转 mθᵢ；高频辨近邻、低频辨远距（L=512 时仅转 3.9°），点积时仅剩相对位移 n−m。</figcaption>
+    <figcaption>RoPE 示意图：d 维向量拆为 d/2 个二维子空间，按 θᵢ = 10000^(−2i/d) 从快到慢独立保长旋转，点积时仅保留相对位移 n−m。</figcaption>
   </figure>
 
   <h3 class="sub" data-t="qa"><span class="tag">答问</span>三个会被追问的点</h3>
