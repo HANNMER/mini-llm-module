@@ -314,90 +314,183 @@
     </div>
 
     <figure class="note-figure">
-      <svg viewBox="0 0 500 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flash-attn-title flash-attn-desc">
-        <title id="flash-attn-title">传统 Attention 与 FlashAttention SRAM 滑窗修正对比示意图</title>
-        <desc id="flash-attn-desc">左侧展示传统 Attention 由 3 个独立 CUDA Kernel 顺序执行，巨大的 N×N 中间矩阵 S 与 P 必须反复写回并读出 HBM，产生 O(N²) 显存读写。右侧展示 FlashAttention 将得分序列 [2, 4, 1, 6] 拆成小块依次滑入片上 SRAM：块 1 [2, 4] 算出局部最大值 m₁=4 与极小状态 (m₁, l₁, o₁) 后即丢弃原始得分；块 2 [1, 6] 滑入后将最大值更新为 m_new=6，对旧状态乘以指数修正因子 e^(4−6) 与块 2 合并，无需将 N×N 中间矩阵落盘 HBM 即可得到严格恒等输出。</desc>
+      <svg viewBox="0 0 540 426" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flash-attn-title flash-attn-desc">
+        <title id="flash-attn-title">传统 Attention 与 FlashAttention 的 HBM/SRAM 物理分层与分块滑窗对比示意图</title>
+        <desc id="flash-attn-desc">上方展示传统 Attention：慢速大容量的 HBM 中必须完整生成并保存巨大的 N×N 矩阵 S 与 P，3 个独立 Kernel 通过狭窄的内存总线反复读写 HBM，造成 O(N²) 访存瓶颈，高速片上 SRAM 算力大量时间在等待数据。下方展示 FlashAttention：将 Q 切分为行块、K 和 V 切分为列块，每次仅搬运极小的 Q₁ 与 Kⱼ,Vⱼ 穿过总线进入 19 TB/s 的片上 SRAM；在 SRAM 内部完成局部打分与 Online Softmax 滚雪球更新（块 1 [2, 4] 算出 m₁=4 后就地丢弃；块 2 [1, 6] 到来时将旧状态乘以修正因子 e^(4−6) 无损对齐），整张 N×N 矩阵 0 次落盘 HBM，最终仅写回输出 O₁，HBM 访存降至 O(N)。</desc>
 
-        <!-- 左栏：传统 3-Kernel 往返 HBM -->
-        <g id="std-attn">
-          <rect x="10" y="10" width="176" height="284" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
-          <text x="98" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--rose, #f0adad)">传统 3-Kernel</text>
-          <text x="98" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">N×N 矩阵反复落盘 HBM</text>
+        <!-- 上半区：传统 Attention 物理分层（HBM ↔ 拥堵总线 ↔ SRAM） -->
+        <g id="std-attn-hw">
+          <rect x="8" y="8" width="524" height="170" rx="8" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="22" y="28" font-size="12" font-weight="650" fill="var(--rose, #f0adad)">传统 Attention：巨大 N×N 矩阵反复跨总线落盘 HBM</text>
+          <text x="518" y="28" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="650" fill="var(--rose, #f0adad)">访存瓶颈 O(N²)</text>
 
-          <!-- Kernel 1 -->
-          <rect x="26" y="62" width="144" height="32" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
-          <text x="98" y="82" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K1: S = QKᵀ</text>
+          <!-- HBM 显存区 -->
+          <rect x="20" y="40" width="228" height="126" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="30" y="56" font-size="9.8" fill="var(--ink-faint, #a5adba)">HBM 显存（慢 · 80 GB / ~2 TB/s）</text>
 
-          <!-- HBM 写回 S[N×N] -->
-          <line x1="98" y1="94" x2="98" y2="108" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
-          <polygon points="98,112 94.5,105.5 101.5,105.5" fill="var(--rose, #f0adad)"/>
-          <rect x="26" y="113" width="144" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.1" stroke-dasharray="3 2"/>
-          <text x="98" y="130" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">HBM 存 S [N×N]</text>
+          <!-- 左侧小块 Q, K, V -->
+          <rect x="30" y="66" width="32" height="24" rx="3" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+          <text x="46" y="82" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--indigo, #b5c7fa)">Q</text>
+          <rect x="30" y="95" width="32" height="24" rx="3" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+          <text x="46" y="111" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">K</text>
+          <rect x="30" y="124" width="32" height="24" rx="3" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+          <text x="46" y="140" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">V</text>
 
-          <!-- Kernel 2 -->
-          <line x1="98" y1="139" x2="98" y2="152" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
-          <polygon points="98,156 94.5,149.5 101.5,149.5" fill="var(--rose, #f0adad)"/>
-          <rect x="26" y="157" width="144" height="30" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
-          <text x="98" y="176" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K2: P = Softmax(S)</text>
+          <!-- 巨大 S [N×N] 网格 -->
+          <rect x="76" y="66" width="68" height="68" rx="3" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2"/>
+          <g stroke="var(--rose, #f0adad)" stroke-opacity="0.35" stroke-width="0.7">
+            <line x1="93" y1="66" x2="93" y2="134"/>
+            <line x1="110" y1="66" x2="110" y2="134"/>
+            <line x1="127" y1="66" x2="127" y2="134"/>
+            <line x1="76" y1="83" x2="144" y2="83"/>
+            <line x1="76" y1="100" x2="144" y2="100"/>
+            <line x1="76" y1="117" x2="144" y2="117"/>
+          </g>
+          <rect x="82" y="90" width="56" height="20" rx="3" fill="#231820" fill-opacity="0.92"/>
+          <text x="110" y="104" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">S [N×N]</text>
+          <text x="110" y="151" text-anchor="middle" font-size="9.5" fill="var(--rose, #f0adad)">QKᵀ 落盘</text>
 
-          <!-- HBM 写回 P[N×N] -->
-          <line x1="98" y1="187" x2="98" y2="200" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
-          <polygon points="98,204 94.5,197.5 101.5,197.5" fill="var(--rose, #f0adad)"/>
-          <rect x="26" y="205" width="144" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.1" stroke-dasharray="3 2"/>
-          <text x="98" y="222" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">HBM 存 P [N×N]</text>
+          <!-- 巨大 P [N×N] 网格 -->
+          <rect x="160" y="66" width="68" height="68" rx="3" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2"/>
+          <g stroke="var(--rose, #f0adad)" stroke-opacity="0.35" stroke-width="0.7">
+            <line x1="177" y1="66" x2="177" y2="134"/>
+            <line x1="194" y1="66" x2="194" y2="134"/>
+            <line x1="211" y1="66" x2="211" y2="134"/>
+            <line x1="160" y1="83" x2="228" y2="83"/>
+            <line x1="160" y1="100" x2="228" y2="100"/>
+            <line x1="160" y1="117" x2="228" y2="117"/>
+          </g>
+          <rect x="166" y="90" width="56" height="20" rx="3" fill="#231820" fill-opacity="0.92"/>
+          <text x="194" y="104" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">P [N×N]</text>
+          <text x="194" y="151" text-anchor="middle" font-size="9.5" fill="var(--rose, #f0adad)">Softmax 落盘</text>
 
-          <!-- Kernel 3 -->
-          <line x1="98" y1="231" x2="98" y2="244" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
-          <polygon points="98,248 94.5,241.5 101.5,241.5" fill="var(--rose, #f0adad)"/>
-          <rect x="26" y="249" width="144" height="24" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
-          <text x="98" y="265" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K3: O = P·V</text>
+          <!-- 中间窄总线：3 次往返搬运 -->
+          <text x="306" y="54" text-anchor="middle" font-size="9.5" font-weight="650" fill="var(--rose, #f0adad)">内存总线拥堵</text>
 
-          <text x="98" y="287" text-anchor="middle" font-size="10" fill="var(--rose, #f0adad)">HBM 往返 O(N²)</text>
+          <text x="306" y="72" text-anchor="middle" font-size="9.2" fill="var(--rose, #f0adad)">① 读 Q,K / 写 S</text>
+          <line x1="259" y1="78" x2="353" y2="78" stroke="var(--rose, #f0adad)" stroke-width="1.6"/>
+          <polygon points="254,78 261,74.8 261,81.2" fill="var(--rose, #f0adad)"/>
+          <polygon points="358,78 351,74.8 351,81.2" fill="var(--rose, #f0adad)"/>
+
+          <text x="306" y="100" text-anchor="middle" font-size="9.2" fill="var(--rose, #f0adad)">② 读 S / 写 P</text>
+          <line x1="259" y1="106" x2="353" y2="106" stroke="var(--rose, #f0adad)" stroke-width="1.6"/>
+          <polygon points="254,106 261,102.8 261,109.2" fill="var(--rose, #f0adad)"/>
+          <polygon points="358,106 351,102.8 351,109.2" fill="var(--rose, #f0adad)"/>
+
+          <text x="306" y="128" text-anchor="middle" font-size="9.2" fill="var(--rose, #f0adad)">③ 读 P,V / 写 O</text>
+          <line x1="259" y1="134" x2="353" y2="134" stroke="var(--rose, #f0adad)" stroke-width="1.6"/>
+          <polygon points="254,134 261,130.8 261,137.2" fill="var(--rose, #f0adad)"/>
+          <polygon points="358,134 351,130.8 351,137.2" fill="var(--rose, #f0adad)"/>
+
+          <text x="306" y="156" text-anchor="middle" font-size="9.2" fill="var(--ink-faint, #a5adba)">3 次独立 Kernel 往返</text>
+
+          <!-- 右侧片上 SRAM -->
+          <rect x="364" y="40" width="156" height="126" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="442" y="56" text-anchor="middle" font-size="9.8" fill="var(--ink-faint, #a5adba)">片上 SRAM（快 · 20 MB）</text>
+
+          <rect x="378" y="66" width="128" height="22" rx="4" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="442" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.8" fill="var(--ink-soft, #c4c9d2)">K1: S = QKᵀ</text>
+          <rect x="378" y="94" width="128" height="22" rx="4" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="442" y="109" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.8" fill="var(--ink-soft, #c4c9d2)">K2: P = Softmax(S)</text>
+          <rect x="378" y="122" width="128" height="22" rx="4" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="442" y="137" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.8" fill="var(--ink-soft, #c4c9d2)">K3: O = PV</text>
+
+          <text x="442" y="159" text-anchor="middle" font-size="9.4" fill="var(--rose, #f0adad)">算力长期空等 HBM 数据</text>
         </g>
 
-        <!-- 右栏：FlashAttention SRAM 内滚雪球修正 -->
-        <g id="flash-sram">
-          <rect x="196" y="10" width="294" height="284" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1" stroke-opacity="0.65"/>
-          <text x="343" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--amber, #e0bb7e)">FlashAttention：SRAM 滑窗滚雪球</text>
-          <text x="343" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">单融合 Kernel · 例：s = [2, 4 | 1, 6]</text>
+        <!-- 下半区：FlashAttention 物理分层（分块流进 SRAM + Online Softmax 融合） -->
+        <g id="flash-attn-hw">
+          <rect x="8" y="190" width="524" height="228" rx="8" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1.15" stroke-opacity="0.75"/>
+          <text x="22" y="210" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">FlashAttention：分块流进片上 SRAM，Online Softmax 现场融合</text>
+          <text x="518" y="210" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="650" fill="var(--teal, #90d7c2)">访存降至 O(N)</text>
 
-          <!-- Step 1：块 1 [2, 4] -->
-          <rect x="210" y="60" width="266" height="72" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
-          <text x="222" y="79" font-size="11" font-weight="650" fill="var(--teal, #90d7c2)">1. 滑入块 1：[2, 4]</text>
-          <rect x="222" y="88" width="112" height="32" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
-          <text x="278" y="102" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">m₁ = 4</text>
-          <text x="278" y="115" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">仅存 (m₁, l₁, o₁)</text>
-          <text x="404" y="102" text-anchor="middle" font-size="10.5" fill="var(--ink-soft, #c4c9d2)">原始得分就地丢弃</text>
-          <text x="404" y="117" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">不写回 HBM</text>
+          <!-- HBM 显存区（切片 Q, K, V 与最终 O，无 N×N 矩阵） -->
+          <rect x="20" y="222" width="162" height="184" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="101" y="238" text-anchor="middle" font-size="9.8" fill="var(--ink-faint, #a5adba)">HBM 显存（仅存分块输入与 O）</text>
 
-          <!-- 滚雪球过渡箭头 -->
-          <line x1="343" y1="132" x2="343" y2="156" stroke="var(--amber, #e0bb7e)" stroke-width="2"/>
-          <polygon points="343,161 339,153.5 347,153.5" fill="var(--amber, #e0bb7e)"/>
-          <rect x="354" y="137" width="116" height="19" rx="3" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="0.9"/>
-          <text x="412" y="150" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">m: 4 → 6 基准抬升</text>
+          <!-- Q 行分块 -->
+          <rect x="30" y="248" width="38" height="22" rx="3" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="49" y="263" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">Q₁</text>
+          <rect x="30" y="274" width="38" height="22" rx="3" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="49" y="289" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-faint, #a5adba)">Q₂</text>
+          <rect x="30" y="300" width="38" height="22" rx="3" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="49" y="315" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-faint, #a5adba)">Q₃</text>
 
-          <!-- Step 2：块 2 [1, 6] + e^(4-6) 修正 -->
-          <rect x="210" y="162" width="266" height="96" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
-          <text x="222" y="181" font-size="11" font-weight="650" fill="var(--amber, #e0bb7e)">2. 滑入块 2：[1, 6]，乘修正因子对齐</text>
+          <!-- K, V 列分块 -->
+          <rect x="76" y="248" width="48" height="22" rx="3" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.15"/>
+          <text x="100" y="263" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" font-weight="700" fill="var(--teal, #90d7c2)">K₁,V₁</text>
+          <rect x="76" y="274" width="48" height="22" rx="3" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.15"/>
+          <text x="100" y="289" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" font-weight="700" fill="var(--indigo, #b5c7fa)">K₂,V₂</text>
+          <rect x="76" y="300" width="48" height="22" rx="3" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="100" y="315" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-faint, #a5adba)">K₃,V₃</text>
 
-          <!-- 旧状态 × e^(4-6) -->
-          <rect x="222" y="191" width="106" height="32" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
-          <text x="275" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">旧 (l₁,o₁) × e⁴⁻⁶</text>
-          <text x="275" y="218" text-anchor="middle" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">无损换算到减 6 基准</text>
+          <!-- 最终输出 O 分块 -->
+          <rect x="132" y="248" width="38" height="22" rx="3" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="151" y="263" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">O₁</text>
+          <rect x="132" y="274" width="38" height="22" rx="3" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="151" y="289" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-faint, #a5adba)">O₂</text>
+          <rect x="132" y="300" width="38" height="22" rx="3" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)"/>
+          <text x="151" y="315" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-faint, #a5adba)">O₃</text>
 
-          <text x="342" y="211" text-anchor="middle" font-size="14" font-weight="700" fill="var(--amber, #e0bb7e)">+</text>
+          <!-- 幽灵虚线框：无 N×N 矩阵落盘 -->
+          <rect x="30" y="336" width="140" height="42" rx="4" fill="none" stroke="var(--teal, #90d7c2)" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+          <text x="100" y="354" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--teal, #90d7c2)">S, P [N×N] = 0 落盘</text>
+          <text x="100" y="369" text-anchor="middle" font-size="9" fill="var(--ink-faint, #a5adba)">大矩阵从未在 HBM 生成</text>
+          <text x="101" y="396" text-anchor="middle" font-size="9.2" fill="var(--ink-faint, #a5adba)">仅按小块读入、写回结果</text>
 
-          <!-- 新块 -->
-          <rect x="356" y="191" width="108" height="32" rx="4" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
-          <text x="410" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--indigo, #b5c7fa)">e¹⁻⁶, e⁶⁻⁶</text>
-          <text x="410" y="218" text-anchor="middle" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">块 2 局部贡献</text>
+          <!-- 中间轻量总线 -->
+          <text x="220" y="259" text-anchor="middle" font-size="9.4" fill="var(--teal, #90d7c2)">流式载入小块</text>
+          <text x="220" y="275" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.2" font-weight="650" fill="var(--teal, #90d7c2)">Q₁ + Kⱼ,Vⱼ</text>
+          <line x1="186" y1="284" x2="249" y2="284" stroke="var(--teal, #90d7c2)" stroke-width="2"/>
+          <polygon points="255,284 247,280.2 247,287.8" fill="var(--teal, #90d7c2)"/>
 
-          <text x="343" y="246" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">⇒ 与整块 Softmax([2,4,1,6]) 严格恒等</text>
+          <text x="220" y="337" text-anchor="middle" font-size="9.2" fill="var(--amber, #e0bb7e)">算完所有块后</text>
+          <text x="220" y="353" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.2" font-weight="650" fill="var(--amber, #e0bb7e)">仅写回 O₁</text>
+          <line x1="254" y1="362" x2="191" y2="362" stroke="var(--amber, #e0bb7e)" stroke-width="2"/>
+          <polygon points="185,362 193,358.2 193,365.8" fill="var(--amber, #e0bb7e)"/>
 
-          <text x="343" y="281" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">N×N 矩阵 0 次落盘 HBM · 访存降至 O(N)</text>
+          <!-- 右侧高速片上 SRAM：单融合 Kernel + 局部滑窗修正 -->
+          <rect x="258" y="222" width="262" height="184" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="389" y="238" text-anchor="middle" font-size="9.8" font-weight="650" fill="var(--amber, #e0bb7e)">片上 SRAM（快 · ~19 TB/s · 单融合 Kernel）</text>
+
+          <!-- Step 1: 块 1 [2, 4] -->
+          <rect x="268" y="248" width="242" height="54" rx="5" fill="#131c24" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+          <rect x="276" y="256" width="26" height="22" rx="3" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="0.9"/>
+          <text x="289" y="271" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">2</text>
+          <rect x="305" y="256" width="26" height="22" rx="3" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.4"/>
+          <text x="318" y="271" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">4</text>
+          <text x="303" y="294" text-anchor="middle" font-size="9" fill="var(--teal, #90d7c2)">块 1 得分</text>
+
+          <line x1="337" y1="267" x2="351" y2="267" stroke="var(--teal, #90d7c2)" stroke-width="1.4"/>
+          <polygon points="355,267 349,264 349,270" fill="var(--teal, #90d7c2)"/>
+
+          <text x="362" y="269" font-family="var(--mono, ui-monospace, monospace)" font-size="9.6" font-weight="700" fill="var(--teal, #90d7c2)">m₁=4，仅留 (m₁,l₁,o₁)</text>
+          <text x="362" y="287" font-size="9.2" fill="var(--ink-faint, #a5adba)">原始 [2, 4] 算完就地丢弃</text>
+
+          <!-- 滚雪球过渡 -->
+          <line x1="303" y1="302" x2="303" y2="318" stroke="var(--amber, #e0bb7e)" stroke-width="1.8"/>
+          <polygon points="303,322 299.5,315.5 306.5,315.5" fill="var(--amber, #e0bb7e)"/>
+          <text x="315" y="316" font-size="9.3" font-weight="650" fill="var(--amber, #e0bb7e)">块 2 滑入 SRAM：最大值 4 → 6 基准抬升</text>
+
+          <!-- Step 2: 块 2 [1, 6] + e^(4-6) 修正 -->
+          <rect x="268" y="324" width="242" height="60" rx="5" fill="#1b1917" stroke="var(--amber, #e0bb7e)" stroke-width="1.15"/>
+          <rect x="276" y="334" width="26" height="22" rx="3" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="0.9"/>
+          <text x="289" y="349" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">1</text>
+          <rect x="305" y="334" width="26" height="22" rx="3" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.4"/>
+          <text x="318" y="349" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">6</text>
+          <text x="303" y="372" text-anchor="middle" font-size="9" fill="var(--indigo, #b5c7fa)">块 2 得分</text>
+
+          <line x1="337" y1="345" x2="351" y2="345" stroke="var(--amber, #e0bb7e)" stroke-width="1.4"/>
+          <polygon points="355,345 349,342 349,348" fill="var(--amber, #e0bb7e)"/>
+
+          <text x="362" y="344" font-family="var(--mono, ui-monospace, monospace)" font-size="9.8" font-weight="700" fill="var(--amber, #e0bb7e)">旧 (l₁,o₁) × e⁴⁻⁶</text>
+          <text x="362" y="360" font-size="9.3" fill="var(--ink, #e6e5e2)">+ 块 2 贡献 → 原地更新 O₁</text>
+          <text x="362" y="375" font-size="8.9" fill="var(--teal, #90d7c2)">与整行 Softmax 严格恒等</text>
+
+          <text x="389" y="399" text-anchor="middle" font-size="9.4" font-weight="650" fill="var(--amber, #e0bb7e)">局部 Sᵢⱼ, Pᵢⱼ 算完即弃 · 0 次写回 HBM</text>
         </g>
       </svg>
-      <figcaption>FlashAttention 示意：左为传统 3-Kernel 将 N×N 矩阵反复落盘 HBM；右为 SRAM 滑窗仅保留极小三元组 (m, l, o)，新块到来时乘 e^(m_old−m_new) 无损修正基准。</figcaption>
+      <figcaption>HBM 与片上 SRAM 物理分层对比：传统 Attention 在慢速 HBM 中完整生成 N×N 矩阵 S 与 P 并 3 次跨总线搬运；FlashAttention 将 Q, K, V 切块流式送入高速 SRAM，利用 Online Softmax 指数修正因子 e^(4−6) 现场融合，消除 N×N 显存落盘。</figcaption>
     </figure>
 
     <div class="pitfall">
