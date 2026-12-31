@@ -313,6 +313,93 @@
       <p>结果与一次性看全所有 \(N\) 个数在数学上严格恒等，可无限滚雪球推广至任意块数。</p>
     </div>
 
+    <figure class="note-figure">
+      <svg viewBox="0 0 500 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flash-attn-title flash-attn-desc">
+        <title id="flash-attn-title">传统 Attention 与 FlashAttention SRAM 滑窗修正对比示意图</title>
+        <desc id="flash-attn-desc">左侧展示传统 Attention 由 3 个独立 CUDA Kernel 顺序执行，巨大的 N×N 中间矩阵 S 与 P 必须反复写回并读出 HBM，产生 O(N²) 显存读写。右侧展示 FlashAttention 将得分序列 [2, 4, 1, 6] 拆成小块依次滑入片上 SRAM：块 1 [2, 4] 算出局部最大值 m₁=4 与极小状态 (m₁, l₁, o₁) 后即丢弃原始得分；块 2 [1, 6] 滑入后将最大值更新为 m_new=6，对旧状态乘以指数修正因子 e^(4−6) 与块 2 合并，无需将 N×N 中间矩阵落盘 HBM 即可得到严格恒等输出。</desc>
+
+        <!-- 左栏：传统 3-Kernel 往返 HBM -->
+        <g id="std-attn">
+          <rect x="10" y="10" width="176" height="284" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="98" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--rose, #f0adad)">传统 3-Kernel</text>
+          <text x="98" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">N×N 矩阵反复落盘 HBM</text>
+
+          <!-- Kernel 1 -->
+          <rect x="26" y="62" width="144" height="32" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+          <text x="98" y="82" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K1: S = QKᵀ</text>
+
+          <!-- HBM 写回 S[N×N] -->
+          <line x1="98" y1="94" x2="98" y2="108" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+          <polygon points="98,112 94.5,105.5 101.5,105.5" fill="var(--rose, #f0adad)"/>
+          <rect x="26" y="113" width="144" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="98" y="130" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">HBM 存 S [N×N]</text>
+
+          <!-- Kernel 2 -->
+          <line x1="98" y1="139" x2="98" y2="152" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+          <polygon points="98,156 94.5,149.5 101.5,149.5" fill="var(--rose, #f0adad)"/>
+          <rect x="26" y="157" width="144" height="30" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+          <text x="98" y="176" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K2: P = Softmax(S)</text>
+
+          <!-- HBM 写回 P[N×N] -->
+          <line x1="98" y1="187" x2="98" y2="200" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+          <polygon points="98,204 94.5,197.5 101.5,197.5" fill="var(--rose, #f0adad)"/>
+          <rect x="26" y="205" width="144" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="98" y="222" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">HBM 存 P [N×N]</text>
+
+          <!-- Kernel 3 -->
+          <line x1="98" y1="231" x2="98" y2="244" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+          <polygon points="98,248 94.5,241.5 101.5,241.5" fill="var(--rose, #f0adad)"/>
+          <rect x="26" y="249" width="144" height="24" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+          <text x="98" y="265" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">K3: O = P·V</text>
+
+          <text x="98" y="287" text-anchor="middle" font-size="10" fill="var(--rose, #f0adad)">HBM 往返 O(N²)</text>
+        </g>
+
+        <!-- 右栏：FlashAttention SRAM 内滚雪球修正 -->
+        <g id="flash-sram">
+          <rect x="196" y="10" width="294" height="284" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1" stroke-opacity="0.65"/>
+          <text x="343" y="31" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--amber, #e0bb7e)">FlashAttention：SRAM 滑窗滚雪球</text>
+          <text x="343" y="47" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">单融合 Kernel · 例：s = [2, 4 | 1, 6]</text>
+
+          <!-- Step 1：块 1 [2, 4] -->
+          <rect x="210" y="60" width="266" height="72" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+          <text x="222" y="79" font-size="11" font-weight="650" fill="var(--teal, #90d7c2)">1. 滑入块 1：[2, 4]</text>
+          <rect x="222" y="88" width="112" height="32" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+          <text x="278" y="102" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">m₁ = 4</text>
+          <text x="278" y="115" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">仅存 (m₁, l₁, o₁)</text>
+          <text x="404" y="102" text-anchor="middle" font-size="10.5" fill="var(--ink-soft, #c4c9d2)">原始得分就地丢弃</text>
+          <text x="404" y="117" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">不写回 HBM</text>
+
+          <!-- 滚雪球过渡箭头 -->
+          <line x1="343" y1="132" x2="343" y2="156" stroke="var(--amber, #e0bb7e)" stroke-width="2"/>
+          <polygon points="343,161 339,153.5 347,153.5" fill="var(--amber, #e0bb7e)"/>
+          <rect x="354" y="137" width="116" height="19" rx="3" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="0.9"/>
+          <text x="412" y="150" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">m: 4 → 6 基准抬升</text>
+
+          <!-- Step 2：块 2 [1, 6] + e^(4-6) 修正 -->
+          <rect x="210" y="162" width="266" height="96" rx="6" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="222" y="181" font-size="11" font-weight="650" fill="var(--amber, #e0bb7e)">2. 滑入块 2：[1, 6]，乘修正因子对齐</text>
+
+          <!-- 旧状态 × e^(4-6) -->
+          <rect x="222" y="191" width="106" height="32" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
+          <text x="275" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="700" fill="var(--amber, #e0bb7e)">旧 (l₁,o₁) × e⁴⁻⁶</text>
+          <text x="275" y="218" text-anchor="middle" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">无损换算到减 6 基准</text>
+
+          <text x="342" y="211" text-anchor="middle" font-size="14" font-weight="700" fill="var(--amber, #e0bb7e)">+</text>
+
+          <!-- 新块 -->
+          <rect x="356" y="191" width="108" height="32" rx="4" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+          <text x="410" y="205" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--indigo, #b5c7fa)">e¹⁻⁶, e⁶⁻⁶</text>
+          <text x="410" y="218" text-anchor="middle" font-size="9.5" fill="var(--ink-soft, #c4c9d2)">块 2 局部贡献</text>
+
+          <text x="343" y="246" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--teal, #90d7c2)">⇒ 与整块 Softmax([2,4,1,6]) 严格恒等</text>
+
+          <text x="343" y="281" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">N×N 矩阵 0 次落盘 HBM · 访存降至 O(N)</text>
+        </g>
+      </svg>
+      <figcaption>FlashAttention 示意：左为传统 3-Kernel 将 N×N 矩阵反复落盘 HBM；右为 SRAM 滑窗仅保留极小三元组 (m, l, o)，新块到来时乘 e^(m_old−m_new) 无损修正基准。</figcaption>
+    </figure>
+
     <div class="pitfall">
       <span class="box-label">核心易错辨析 · FlashAttention 的主战场</span>
       <p><strong>FlashAttention 的核心收益主要在 Prefill 阶段（与训练阶段），而非 Decode 阶段！</strong>原因在于矩阵维度：Prefill 中 \(QK^T\) 是巨大的 <strong>\(N \times N\)</strong>（如 \(3000\times 3000\)），消除其 HBM 落盘收益巨大；而 Decode 中 \(q\) 仅为 <code>[1, d]</code>，\(qK^T\) 仅为 <strong>\(1 \times N\)</strong>（几 KB），原本即可常驻 SRAM，不存在 \(N\times N\) 爆炸。</p>
@@ -417,6 +504,100 @@
       <p><strong>Zero-Overhead Overlap</strong>（SGLang 代表特性，vLLM V1 亦已跟进）让 <strong>CPU 与 GPU 异步并发重叠</strong>：GPU 正在执行第 \(t\) 步 CUDA Kernel 的同时，CPU 乐观假设当前所有请求均未结束，提前完成第 \(t+1\) 步的调度与 Kernel 发射。</p>
       <p>由于此时 CPU 尚不知道第 \(t\) 步的真实输出 Token ID，它向第 \(t+1\) 步 Kernel 传入一个 <strong>Future Token 占位符</strong>（指向 HBM 中第 \(t\) 步即将写出的固定缓冲区地址）。GPU 无缝进入第 \(t+1\) 步后直接从 HBM 间接寻址取出刚刚算出的真实 Token ID，<strong>彻底消除 GPU 等待 CPU 调度的空窗时间</strong>（若某请求实际上已结束，仅丢弃多算的 1 个废词并在第 \(t+2\) 步释放即可）。</p>
     </div>
+
+    <figure class="note-figure">
+      <svg viewBox="0 0 500 292" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="overlap-timeline-title overlap-timeline-desc">
+        <title id="overlap-timeline-title">传统同步调度与 Zero-Overhead 异步重叠调度 CPU/GPU 双轨时间轴对比</title>
+        <desc id="overlap-timeline-desc">上半区为传统同步调度：GPU 执行完 Step t 后必须停下空转，等待 CPU 拷回 Token ID 并完成 Python 调度后再发射 Step t+1，在 GPU 轨道上形成明显的空转气泡。下半区为 Zero-Overhead 异步重叠调度：GPU 执行 Step t 的同时，CPU 乐观提前完成 Step t+1 的调度并发射带 Future Token 占位符的 Kernel；GPU 算完 Step t 后直接通过 HBM 固定槽位间接寻址取出新 Token，无缝衔接 Step t+1 与 Step t+2，彻底消除空转气泡。</desc>
+
+        <!-- 上半区：传统同步调度（GPU 空转气泡） -->
+        <g id="sync-lane">
+          <rect x="10" y="10" width="480" height="124" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <text x="24" y="30" font-size="12" font-weight="650" fill="var(--rose, #f0adad)">传统同步调度：GPU 干等 CPU 拷回与调度</text>
+          <text x="476" y="30" text-anchor="end" font-size="10.5" fill="var(--ink-faint, #a5adba)">时间 →</text>
+
+          <!-- CPU 轨 -->
+          <text x="24" y="61" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--ink-soft, #c4c9d2)">CPU</text>
+          <line x1="60" y1="57" x2="476" y2="57" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <rect x="166" y="45" width="76" height="24" rx="4" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.1"/>
+          <text x="204" y="61" text-anchor="middle" font-size="10" fill="var(--indigo, #b5c7fa)">拷回 + 调度</text>
+          <rect x="352" y="45" width="76" height="24" rx="4" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.1"/>
+          <text x="390" y="61" text-anchor="middle" font-size="10" fill="var(--indigo, #b5c7fa)">拷回 + 调度</text>
+
+          <!-- GPU 轨 -->
+          <text x="24" y="101" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--ink-soft, #c4c9d2)">GPU</text>
+          <line x1="60" y1="97" x2="476" y2="97" stroke="var(--rule, #303845)" stroke-width="1"/>
+          <rect x="60" y="84" width="104" height="26" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.2"/>
+          <text x="112" y="101" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">Step t</text>
+
+          <!-- 气泡 1 -->
+          <rect x="166" y="84" width="76" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2" stroke-dasharray="3.5 2.5"/>
+          <text x="204" y="101" text-anchor="middle" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">空转气泡</text>
+
+          <rect x="244" y="84" width="106" height="26" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.2"/>
+          <text x="297" y="101" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink, #e6e5e2)">Step t+1</text>
+
+          <!-- 气泡 2 -->
+          <rect x="352" y="84" width="76" height="26" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.2" stroke-dasharray="3.5 2.5"/>
+          <text x="390" y="101" text-anchor="middle" font-size="10" font-weight="700" fill="var(--rose, #f0adad)">空转气泡</text>
+
+          <rect x="430" y="84" width="46" height="26" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.2"/>
+          <text x="453" y="101" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink, #e6e5e2)">t+2</text>
+
+          <!-- 串行同步竖线 -->
+          <line x1="166" y1="84" x2="166" y2="71" stroke="var(--rose, #f0adad)" stroke-width="1.2"/>
+          <line x1="242" y1="69" x2="242" y2="82" stroke="var(--rose, #f0adad)" stroke-width="1.2"/>
+          <text x="250" y="125" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">每步串行同步，高速小模型（~5 ms/步）下气泡占比显著</text>
+        </g>
+
+        <!-- 下半区：Zero-Overhead 异步重叠调度 -->
+        <g id="async-lane">
+          <rect x="10" y="144" width="480" height="138" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1" stroke-opacity="0.65"/>
+          <text x="24" y="164" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">Zero-Overhead 异步重叠：提前发射 + Future Token</text>
+          <text x="476" y="164" text-anchor="end" font-size="10.5" fill="var(--teal, #90d7c2)">气泡归零</text>
+
+          <!-- CPU 轨（提前与 GPU 并行重叠） -->
+          <text x="24" y="196" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--ink-soft, #c4c9d2)">CPU</text>
+          <line x1="60" y1="192" x2="476" y2="192" stroke="var(--rule, #303845)" stroke-width="1"/>
+
+          <rect x="86" y="180" width="76" height="24" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+          <text x="124" y="196" text-anchor="middle" font-size="10" fill="var(--teal, #90d7c2)">提前调度 t+1</text>
+
+          <rect x="194" y="180" width="76" height="24" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+          <text x="232" y="196" text-anchor="middle" font-size="10" fill="var(--teal, #90d7c2)">提前调度 t+2</text>
+
+          <rect x="302" y="180" width="76" height="24" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+          <text x="340" y="196" text-anchor="middle" font-size="10" fill="var(--teal, #90d7c2)">提前调度 t+3</text>
+
+          <!-- 提前发射箭头 -->
+          <path d="M 162 204 L 168 218" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+          <path d="M 270 204 L 276 218" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+          <path d="M 378 204 L 384 218" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+
+          <!-- GPU 轨（连续背靠背满载） -->
+          <text x="24" y="237" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--amber, #e0bb7e)">GPU</text>
+          <line x1="60" y1="233" x2="476" y2="233" stroke="var(--rule, #303845)" stroke-width="1"/>
+
+          <rect x="60" y="220" width="104" height="26" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="112" y="237" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">Step t</text>
+
+          <rect x="168" y="220" width="104" height="26" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="220" y="237" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">Step t+1</text>
+
+          <rect x="276" y="220" width="104" height="26" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="328" y="237" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">Step t+2</text>
+
+          <rect x="384" y="220" width="92" height="26" rx="4" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.2"/>
+          <text x="430" y="237" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">Step t+3</text>
+
+          <!-- Future Token 间接寻址标注 -->
+          <circle cx="166" cy="246" r="3" fill="var(--teal, #90d7c2)"/>
+          <line x1="166" y1="249" x2="166" y2="262" stroke="var(--teal, #90d7c2)" stroke-width="1.2"/>
+          <text x="268" y="271" text-anchor="middle" font-size="10.5" fill="var(--teal, #90d7c2)">GPU 步间通过 HBM 固定槽位间接读 Future Token，CPU 调度完全隐藏在计算背后</text>
+        </g>
+      </svg>
+      <figcaption>Zero-Overhead 调度时间轴对比：传统同步下 GPU 反复陷入空转气泡；异步重叠由 CPU 提前发射带 Future Token 槽位指针的下一步，实现 GPU 背靠背满载。</figcaption>
+    </figure>
   </section>
 <!-- ==================== CHAPTER 5 ==================== -->
 <section id="ch5">
