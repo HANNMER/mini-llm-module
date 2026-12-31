@@ -160,6 +160,84 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
     </div>
   </div>
 
+  <figure class="note-figure">
+    <svg viewBox="0 0 480 264" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rope-geom-title rope-geom-desc">
+      <title id="rope-geom-title">RoPE 几何示意图：复平面相对夹角不变性与高低频表盘外推盲区</title>
+      <desc id="rope-geom-desc">左侧展示单个二维平面上的旋转位置编码：向量 qₘ 按绝对位置旋转 mθ，向量 kₙ 按绝对位置旋转 nθ，旋转保持两者模长不变，点积所依赖的夹角仅剩相对位移 (n−m)θ。右侧对比 d=64、L=512 训练长度下的两个频率表盘：高频维 i=0 转满 81.5 圈，圆周上每个角度均已见过，可自然外推；低频维 i=31 仅扫过 0.011 圈即 3.9° 的极小扇区，其余圆周均为未训练盲区，超长上下文即越界。</desc>
+
+      <!-- 左盘：复平面相对夹角不变 -->
+      <g id="rope-angle">
+        <rect x="10" y="10" width="222" height="244" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="121" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">相对夹角不变</text>
+        <text x="121" y="49" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">各转绝对角，夹角只剩 (n−m)θ</text>
+
+        <!-- 十字参考轴与等长圆 -->
+        <line x1="48" y1="146" x2="196" y2="146" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+        <line x1="121" y1="74" x2="121" y2="218" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+        <circle cx="121" cy="146" r="62" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.3" stroke-dasharray="4 3" stroke-opacity="0.55"/>
+
+        <!-- 相对夹角扇区：25° 到 80° (半径 62) -->
+        <!-- 25°: (121 + 56.2, 146 - 26.2) = (177.2, 119.8); 80°: (121 + 10.8, 146 - 61.1) = (131.8, 84.9) -->
+        <path d="M 121 146 L 177.2 119.8 A 62 62 0 0 0 131.8 84.9 Z" fill="var(--amber-soft, #342a1e)" fill-opacity="0.78"/>
+        <!-- 相对夹角弧线 r=32: 25° -> (150.0, 132.5), 80° -> (126.6, 114.5) -->
+        <path d="M 150.0 132.5 A 32 32 0 0 0 126.6 114.5" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="2.1"/>
+        <!-- mθ 弧线 r=22: 0° -> (143, 146), 25° -> (140.9, 136.7) -->
+        <path d="M 143 146 A 22 22 0 0 0 140.9 136.7" fill="none" stroke="var(--indigo, #b5c7fa)" stroke-width="1.6"/>
+
+        <!-- 向量 q_m (25°, 靛蓝) -->
+        <line x1="121" y1="146" x2="172.7" y2="121.9" stroke="var(--indigo, #b5c7fa)" stroke-width="2.2"/>
+        <polygon points="177.2,119.8 167.4,119.9 170.8,127.2" fill="var(--indigo, #b5c7fa)"/>
+
+        <!-- 向量 k_n (80°, 青绿) -->
+        <line x1="121" y1="146" x2="130.9" y2="89.8" stroke="var(--teal, #90d7c2)" stroke-width="2.2"/>
+        <polygon points="131.8,84.9 126.3,93.1 134.2,94.5" fill="var(--teal, #90d7c2)"/>
+
+        <!-- 原点 -->
+        <circle cx="121" cy="146" r="2.6" fill="var(--track-ink, #eeeae1)"/>
+
+        <!-- 标签 -->
+        <text x="193" y="121" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--indigo, #b5c7fa)">qₘ</text>
+        <text x="135" y="77" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--teal, #90d7c2)">kₙ</text>
+        <text x="158" y="142" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--indigo, #b5c7fa)">mθ</text>
+        <text x="160" y="103" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">(n−m)θ</text>
+        <text x="121" y="236" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">RᵀR = I：旋转不改变向量长度</text>
+      </g>
+
+      <!-- 右盘：多频率表盘与低频外推盲区 (d=64, L=512) -->
+      <g id="rope-dials">
+        <rect x="244" y="10" width="226" height="244" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="357" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">高低频表盘（L=512）</text>
+        <text x="357" y="49" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">训练长度内各维扫过的圆周</text>
+
+        <!-- 高频表盘 i=0：cx=301, cy=134, r=36 -->
+        <text x="301" y="84" text-anchor="middle" font-size="12" font-weight="650" fill="var(--teal, #90d7c2)">高频 i=0</text>
+        <circle cx="301" cy="134" r="36" fill="var(--teal-soft, #162d2b)" fill-opacity="0.85" stroke="var(--teal, #90d7c2)" stroke-width="2.2"/>
+        <!-- 旋转方向提示小箭头 -->
+        <path d="M 326.5 108.5 A 36 36 0 0 0 301 98" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="2.4"/>
+        <polygon points="299,98 306.5,94.2 306.5,101.8" fill="var(--teal, #90d7c2)"/>
+        <text x="301" y="138" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12.5" font-weight="700" fill="var(--teal, #90d7c2)">81.5 圈</text>
+        <text x="301" y="191" text-anchor="middle" font-size="11.5" fill="var(--ink-soft, #c4c9d2)">全圆周已见过</text>
+        <text x="301" y="208" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">天生可外推</text>
+
+        <!-- 低频表盘 i=31：cx=413, cy=134, r=36 -->
+        <text x="413" y="84" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">低频 i=31</text>
+        <!-- 未训练盲区虚线圆 -->
+        <circle cx="413" cy="134" r="36" fill="none" stroke="var(--ink-faint, #a5adba)" stroke-width="1.5" stroke-dasharray="4 3" stroke-opacity="0.7"/>
+        <!-- 3.9° 极窄扇区（视觉微扩至约 11° 以便识别，精确标注 3.9°） -->
+        <path d="M 413 134 L 449 134 A 36 36 0 0 0 448.3 127.1 Z" fill="var(--amber, #e0bb7e)" fill-opacity="0.88"/>
+        <line x1="413" y1="134" x2="449" y2="134" stroke="var(--amber, #e0bb7e)" stroke-width="1.8"/>
+        <circle cx="413" cy="134" r="2.2" fill="var(--track-ink, #eeeae1)"/>
+        <text x="441" y="119" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">3.9°</text>
+        <text x="408" y="152" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">未见盲区</text>
+        <text x="413" y="191" text-anchor="middle" font-size="11.5" fill="var(--amber, #e0bb7e)">仅 0.011 圈</text>
+        <text x="413" y="208" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">超长即越界</text>
+
+        <text x="357" y="236" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">外推失效集中在低频维的量程边界</text>
+      </g>
+    </svg>
+    <figcaption>RoPE 几何示意：左图示绝对旋转如何让夹角只依赖相对位移 (n−m)θ 且保持模长不变；右图示 L=512 时高频维已转满圆周，而低频维仅扫过 3.9° 扇区，成为长文本外推瓶颈。</figcaption>
+  </figure>
+
   <h3 class="sub" data-t="qa"><span class="tag">答问</span>三个会被追问的点</h3>
 
   <div class="qa">
