@@ -108,6 +108,180 @@ GPU 3 ──[计算]──┘
 
 </div><p><strong>整体架构与通信流程：</strong></p>
 
+<figure class="note-figure">
+  <svg viewBox="0 0 500 288" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ring-allreduce-title ring-allreduce-desc">
+    <title id="ring-allreduce-title">Ring All-Reduce 四卡两阶段环形分块接力示意图</title>
+    <desc id="ring-allreduce-desc">三阶段快照展示 4 张 GPU 组成环形拓扑完成全局梯度同步的过程。阶段 0 初始状态：每张 GPU 将本地梯度切分为 4 段，以空心浅色块表示未汇聚的局部梯度。经 N−1=3 步顺时针环形传递与逐段累加进入阶段 1（Scatter-Reduce 完成）：每张 GPU 各自握有 1 段完整的全局梯度和（以实心高亮块表示），其中 GPU 0 持有第 0 段、GPU 1 持有第 1 段、GPU 2 持有第 2 段、GPU 3 持有第 3 段。再经 N−1=3 步顺时针环形广播进入阶段 2（All-Gather 完成）：每张 GPU 集齐全部 4 段实心全局梯度。单卡总通信量约为 2P，与 GPU 数 N 基本无关。</desc>
+
+    <!-- 阶段 0：初始（各卡本地 4 段） -->
+    <g id="ring-s0">
+      <rect x="8" y="10" width="146" height="226" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="81" y="30" text-anchor="middle" font-size="12" font-weight="650" fill="var(--track-ink, #eeeae1)">0. 初始分块</text>
+      <text x="81" y="46" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">每卡仅含本地梯度</text>
+
+      <!-- 环形连线 (顺时针: 0 -> 1 -> 2 -> 3 -> 0) -->
+      <line x1="68" y1="88" x2="90" y2="88" stroke="var(--ink-faint, #a5adba)" stroke-width="1.3"/>
+      <polygon points="94,88 88,85 88,91" fill="var(--ink-faint, #a5adba)"/>
+      <line x1="120" y1="114" x2="120" y2="146" stroke="var(--ink-faint, #a5adba)" stroke-width="1.3"/>
+      <polygon points="120,150 117,144 123,144" fill="var(--ink-faint, #a5adba)"/>
+      <line x1="94" y1="176" x2="72" y2="176" stroke="var(--ink-faint, #a5adba)" stroke-width="1.3"/>
+      <polygon points="68,176 74,173 74,179" fill="var(--ink-faint, #a5adba)"/>
+      <line x1="42" y1="150" x2="42" y2="118" stroke="var(--ink-faint, #a5adba)" stroke-width="1.3"/>
+      <polygon points="42,114 39,120 45,120" fill="var(--ink-faint, #a5adba)"/>
+
+      <!-- GPU 0 (TL: 16, 66, w=52, h=46) -->
+      <rect x="16" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+      <text x="42" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 0</text>
+      <rect x="20" y="88" width="9.5" height="16" rx="1.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <rect x="31.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <rect x="43" y="88" width="9.5" height="16" rx="1.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+      <rect x="54.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+
+      <!-- GPU 1 (TR: 94, 66) -->
+      <rect x="94" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+      <text x="120" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 1</text>
+      <rect x="98" y="88" width="9.5" height="16" rx="1.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <rect x="109.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <rect x="121" y="88" width="9.5" height="16" rx="1.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+      <rect x="132.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+
+      <!-- GPU 2 (BR: 94, 152) -->
+      <rect x="94" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+      <text x="120" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 2</text>
+      <rect x="98" y="174" width="9.5" height="16" rx="1.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <rect x="109.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <rect x="121" y="174" width="9.5" height="16" rx="1.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+      <rect x="132.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+
+      <!-- GPU 3 (BL: 16, 152) -->
+      <rect x="16" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+      <text x="42" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 3</text>
+      <rect x="20" y="174" width="9.5" height="16" rx="1.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1"/>
+      <rect x="31.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1"/>
+      <rect x="43" y="174" width="9.5" height="16" rx="1.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+      <rect x="54.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1"/>
+
+      <text x="81" y="222" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">空心 = 局部梯度 gᵢᵏ</text>
+    </g>
+
+    <!-- 过渡箭头 1 -->
+    <line x1="157" y1="130" x2="170" y2="130" stroke="var(--amber, #e0bb7e)" stroke-width="2"/>
+    <polygon points="175,130 168,126.5 168,133.5" fill="var(--amber, #e0bb7e)"/>
+
+    <!-- 阶段 1：Scatter-Reduce 完成（每卡 1 段实心全局和） -->
+    <g id="ring-s1">
+      <rect x="177" y="10" width="146" height="226" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.6"/>
+      <text x="250" y="30" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">1. Scatter-Reduce</text>
+      <text x="250" y="46" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">传 N−1 步 · 边传边加</text>
+
+      <!-- 暗金色环形接力箭头 -->
+      <line x1="237" y1="88" x2="259" y2="88" stroke="var(--amber, #e0bb7e)" stroke-width="1.6"/>
+      <polygon points="263,88 257,85 257,91" fill="var(--amber, #e0bb7e)"/>
+      <line x1="289" y1="114" x2="289" y2="146" stroke="var(--amber, #e0bb7e)" stroke-width="1.6"/>
+      <polygon points="289,150 286,144 292,144" fill="var(--amber, #e0bb7e)"/>
+      <line x1="263" y1="176" x2="241" y2="176" stroke="var(--amber, #e0bb7e)" stroke-width="1.6"/>
+      <polygon points="237,176 243,173 243,179" fill="var(--amber, #e0bb7e)"/>
+      <line x1="211" y1="150" x2="211" y2="118" stroke="var(--amber, #e0bb7e)" stroke-width="1.6"/>
+      <polygon points="211,114 208,120 214,120" fill="var(--amber, #e0bb7e)"/>
+      <text x="250" y="135" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--amber, #e0bb7e)">+ 累加</text>
+
+      <!-- GPU 0: 段 0 实心 -->
+      <rect x="185" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--teal, #90d7c2)" stroke-width="1.1"/>
+      <text x="211" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 0</text>
+      <rect x="189" y="88" width="9.5" height="16" rx="1.5" fill="var(--teal, #90d7c2)"/>
+      <rect x="200.5" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="212" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="223.5" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+
+      <!-- GPU 1: 段 1 实心 -->
+      <rect x="263" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.1"/>
+      <text x="289" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 1</text>
+      <rect x="267" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="278.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--indigo, #b5c7fa)"/>
+      <rect x="290" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="301.5" y="88" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+
+      <!-- GPU 2: 段 2 实心 -->
+      <rect x="263" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
+      <text x="289" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 2</text>
+      <rect x="267" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="278.5" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="290" y="174" width="9.5" height="16" rx="1.5" fill="var(--amber, #e0bb7e)"/>
+      <rect x="301.5" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+
+      <!-- GPU 3: 段 3 实心 -->
+      <rect x="185" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rose, #f0adad)" stroke-width="1.1"/>
+      <text x="211" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 3</text>
+      <rect x="189" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="200.5" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="212" y="174" width="9.5" height="16" rx="1.5" fill="none" stroke="var(--rule, #303845)" stroke-dasharray="2 1.5"/>
+      <rect x="223.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--rose, #f0adad)"/>
+
+      <text x="250" y="222" text-anchor="middle" font-size="10.5" fill="var(--amber, #e0bb7e)">每卡各握 1 段完整和 Σ</text>
+    </g>
+
+    <!-- 过渡箭头 2 -->
+    <line x1="326" y1="130" x2="339" y2="130" stroke="var(--teal, #90d7c2)" stroke-width="2"/>
+    <polygon points="344,130 337,126.5 337,133.5" fill="var(--teal, #90d7c2)"/>
+
+    <!-- 阶段 2：All-Gather 完成（每卡集齐 4 段实心） -->
+    <g id="ring-s2">
+      <rect x="346" y="10" width="146" height="226" rx="7" fill="var(--panel, #151b25)" stroke="var(--teal, #90d7c2)" stroke-width="1" stroke-opacity="0.6"/>
+      <text x="419" y="30" text-anchor="middle" font-size="12" font-weight="650" fill="var(--teal, #90d7c2)">2. All-Gather</text>
+      <text x="419" y="46" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">再传 N−1 步 · 只传不加</text>
+
+      <!-- 青绿色环形广播箭头 -->
+      <line x1="406" y1="88" x2="428" y2="88" stroke="var(--teal, #90d7c2)" stroke-width="1.6"/>
+      <polygon points="432,88 426,85 426,91" fill="var(--teal, #90d7c2)"/>
+      <line x1="458" y1="114" x2="458" y2="146" stroke="var(--teal, #90d7c2)" stroke-width="1.6"/>
+      <polygon points="458,150 455,144 461,144" fill="var(--teal, #90d7c2)"/>
+      <line x1="432" y1="176" x2="410" y2="176" stroke="var(--teal, #90d7c2)" stroke-width="1.6"/>
+      <polygon points="406,176 412,173 412,179" fill="var(--teal, #90d7c2)"/>
+      <line x1="380" y1="150" x2="380" y2="118" stroke="var(--teal, #90d7c2)" stroke-width="1.6"/>
+      <polygon points="380,114 377,120 383,120" fill="var(--teal, #90d7c2)"/>
+      <text x="419" y="135" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--teal, #90d7c2)">环形同步</text>
+
+      <!-- GPU 0..3: 全部 4 段实心 -->
+      <g id="ring-s2-gpus">
+        <rect x="354" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+        <text x="380" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 0</text>
+        <rect x="358" y="88" width="9.5" height="16" rx="1.5" fill="var(--teal, #90d7c2)"/>
+        <rect x="369.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--indigo, #b5c7fa)"/>
+        <rect x="381" y="88" width="9.5" height="16" rx="1.5" fill="var(--amber, #e0bb7e)"/>
+        <rect x="392.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--rose, #f0adad)"/>
+
+        <rect x="432" y="66" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+        <text x="458" y="81" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 1</text>
+        <rect x="436" y="88" width="9.5" height="16" rx="1.5" fill="var(--teal, #90d7c2)"/>
+        <rect x="447.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--indigo, #b5c7fa)"/>
+        <rect x="459" y="88" width="9.5" height="16" rx="1.5" fill="var(--amber, #e0bb7e)"/>
+        <rect x="470.5" y="88" width="9.5" height="16" rx="1.5" fill="var(--rose, #f0adad)"/>
+
+        <rect x="432" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+        <text x="458" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 2</text>
+        <rect x="436" y="174" width="9.5" height="16" rx="1.5" fill="var(--teal, #90d7c2)"/>
+        <rect x="447.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--indigo, #b5c7fa)"/>
+        <rect x="459" y="174" width="9.5" height="16" rx="1.5" fill="var(--amber, #e0bb7e)"/>
+        <rect x="470.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--rose, #f0adad)"/>
+
+        <rect x="354" y="152" width="52" height="46" rx="5" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)"/>
+        <text x="380" y="167" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--ink-soft, #c4c9d2)">GPU 3</text>
+        <rect x="358" y="174" width="9.5" height="16" rx="1.5" fill="var(--teal, #90d7c2)"/>
+        <rect x="369.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--indigo, #b5c7fa)"/>
+        <rect x="381" y="174" width="9.5" height="16" rx="1.5" fill="var(--amber, #e0bb7e)"/>
+        <rect x="392.5" y="174" width="9.5" height="16" rx="1.5" fill="var(--rose, #f0adad)"/>
+      </g>
+
+      <text x="419" y="222" text-anchor="middle" font-size="10.5" fill="var(--teal, #90d7c2)">每卡集齐全部 4 段全局和</text>
+    </g>
+
+    <!-- 底部单行通信量收束条 -->
+    <rect x="8" y="248" width="484" height="30" rx="6" fill="var(--amber-soft, #342a1e)" fill-opacity="0.5" stroke="var(--amber, #e0bb7e)" stroke-width="1"/>
+    <text x="250" y="267" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">单卡总通信量 = 2 × (N−1)/N × P ≈ 2P　·　与卡数 N 基本无关</text>
+  </svg>
+  <figcaption>Ring All-Reduce 四卡接力示意：空心块为局部梯度，实心块为全局求和结果；先经 N−1 步分头求齐各自负责的 1 段，再经 N−1 步环形同步到所有卡。</figcaption>
+</figure>
+
 <div class="img-container">
   <a href="https://pic1.zhimg.com/v2-1739980363d40244a9f49a9efb07c5f6_1440w.jpg">查看原图 · Ring All-Reduce 整体架构 ↗</a>
   <div class="img-caption">Ring All-Reduce 的环形拓扑与通信阶段划分</div>

@@ -194,6 +194,129 @@ zᵢ,t+1 = zᵢ,t - η v_i,t</div>
 
 <p><strong>物理直觉：</strong> 想象一个重球沿着梯度下降滚动。heavy-ball 像是个盲球——滚到谷底对面山壁时，它用的还是山壁处的陡峭梯度去"刹车"，但其实梯度方向已经开始反向了（逼近反方向的山壁），刹车信号来得晚，容易冲过头。NAG 是"有远见的球"——在当前动量作用下会滚到的地方<em>提前</em>感知梯度，如果那里的坡度已经开始反向，会提前产生一个修正分量加到 v_t，及时压低动量幅度，从而允许使用更大的有效动量而不过度超调。</p>
 
+<figure class="note-figure">
+  <svg viewBox="0 0 500 326" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="momentum-contour-title momentum-contour-desc">
+    <title id="momentum-contour-title">病态曲率椭圆等高线上的 SGD 与动量轨迹及 NAG 前瞻力学对比</title>
+    <desc id="momentum-contour-desc">上半区在狭长椭圆等高面上对比同一出发点到最优解 θ★ 的两条轨迹：SGD 沿短轴高曲率方向剧烈锯齿振荡、沿长轴低曲率方向推进极慢；Momentum 利用历史梯度的指数移动平均，在短轴方向正负相消阻尼振荡，在长轴方向同号累积加速直抵谷底。下半区对比 Heavy-Ball 与 NAG 的单步向量合成：Heavy-Ball 在当前点 θₜ 计算梯度后叠加上一步动量，容易冲过谷底；NAG 先沿动量走到前瞻点 θ̃ 再计算梯度，提前感知坡度反转并及时刹车。</desc>
+
+    <!-- 上半区：狭长椭圆等高线轨迹对比 -->
+    <g id="contour-panel">
+      <rect x="10" y="10" width="480" height="196" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="24" y="31" font-size="12.5" font-weight="650" fill="var(--track-ink, #eeeae1)">病态曲率山谷（短轴陡峭 · 长轴平缓）</text>
+
+      <!-- 图例 -->
+      <line x1="316" y1="27" x2="334" y2="27" stroke="var(--rose, #f0adad)" stroke-width="1.8" stroke-dasharray="3.5 2.5"/>
+      <circle cx="325" cy="27" r="3" fill="var(--panel, #151b25)" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+      <text x="340" y="31" font-size="11" fill="var(--rose, #f0adad)">SGD</text>
+
+      <line x1="382" y1="27" x2="400" y2="27" stroke="var(--amber, #e0bb7e)" stroke-width="2.2"/>
+      <polygon points="391,23.2 394.8,27 391,30.8 387.2,27" fill="var(--amber, #e0bb7e)"/>
+      <text x="406" y="31" font-size="11" font-weight="650" fill="var(--amber, #e0bb7e)">Momentum</text>
+
+      <!-- 椭圆等高线（中心 θ★ 在 418, 118） -->
+      <g clip-path="url(#valley-clip)">
+        <ellipse cx="418" cy="118" rx="376" ry="64" fill="var(--code-bg, #0d131c)" fill-opacity="0.55" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <ellipse cx="418" cy="118" rx="284" ry="48" fill="none" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.85"/>
+        <ellipse cx="418" cy="118" rx="190" ry="32" fill="none" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.85"/>
+        <ellipse cx="418" cy="118" rx="96" ry="16" fill="var(--amber-soft, #342a1e)" fill-opacity="0.28" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.4"/>
+      </g>
+      <defs>
+        <clipPath id="valley-clip">
+          <rect x="20" y="42" width="460" height="154" rx="4"/>
+        </clipPath>
+      </defs>
+
+      <!-- 方向提示 -->
+      <line x1="36" y1="68" x2="36" y2="162" stroke="var(--ink-faint, #a5adba)" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+      <text x="32" y="57" font-size="10.5" fill="var(--ink-faint, #a5adba)">短轴：正负交替振荡</text>
+      <text x="250" y="196" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">长轴：梯度同号累积，EMA 有效步长放大 1/(1−β) →</text>
+
+      <!-- SGD 锯齿振荡轨迹（起点 76, 76） -->
+      <polyline points="76,76 96,158 118,84 142,148 168,94 196,140 226,102" fill="none" stroke="var(--rose, #f0adad)" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <g fill="var(--panel, #151b25)" stroke="var(--rose, #f0adad)" stroke-width="1.6">
+        <circle cx="96" cy="158" r="3"/>
+        <circle cx="118" cy="84" r="3"/>
+        <circle cx="142" cy="148" r="3"/>
+        <circle cx="168" cy="94" r="3"/>
+        <circle cx="196" cy="140" r="3"/>
+        <circle cx="226" cy="102" r="3"/>
+      </g>
+      <text x="164" y="172" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">SGD：撞壁振荡、步数 O(κ)</text>
+
+      <!-- Momentum 平滑加速轨迹（同起点 76, 76 -> 终点 412, 118） -->
+      <path d="M 76 76 Q 112 132 158 114 T 264 121 T 376 118 L 410 118" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="2.4"/>
+      <polygon points="414,118 405,113.8 405,122.2" fill="var(--amber, #e0bb7e)"/>
+      <g fill="var(--amber, #e0bb7e)">
+        <polygon points="158,110 162,114 158,118 154,114"/>
+        <polygon points="264,117 268,121 264,125 260,121"/>
+        <polygon points="350,114.5 354,118.5 350,122.5 346,118.5"/>
+      </g>
+      <text x="314" y="96" text-anchor="middle" font-size="11" font-weight="650" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">Momentum：阻尼 + 加速，O(√κ)</text>
+
+      <!-- 共同起点与最优点 -->
+      <circle cx="76" cy="76" r="4" fill="var(--indigo, #b5c7fa)"/>
+      <text x="66" y="80" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--indigo, #b5c7fa)">θ₀</text>
+      <circle cx="418" cy="118" r="4.5" fill="var(--amber, #e0bb7e)" stroke="var(--panel, #151b25)" stroke-width="1.5"/>
+      <text x="438" y="122" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">θ★</text>
+    </g>
+
+    <!-- 下半区：Heavy-Ball vs NAG 单步向量力学对比 -->
+    <g id="hb-panel">
+      <rect x="10" y="216" width="234" height="100" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="127" y="235" text-anchor="middle" font-size="12" font-weight="650" fill="var(--ink-soft, #c4c9d2)">Heavy-Ball：当前点算梯度</text>
+
+      <!-- θ_t 在 (44, 286) -->
+      <circle cx="44" cy="286" r="3" fill="var(--track-ink, #eeeae1)"/>
+      <text x="34" y="290" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-soft, #c4c9d2)">θₜ</text>
+
+      <!-- 当前梯度分量 (44,286) -> (88,266) -->
+      <line x1="44" y1="286" x2="84" y2="268" stroke="var(--indigo, #b5c7fa)" stroke-width="1.8"/>
+      <polygon points="88,266 79.8,266.2 82.8,272.4" fill="var(--indigo, #b5c7fa)"/>
+      <text x="64" y="264" text-anchor="middle" font-size="10" fill="var(--indigo, #b5c7fa)">当前梯度</text>
+
+      <!-- 动量分量 (88,266) -> (164,252) -->
+      <line x1="88" y1="266" x2="159" y2="253" stroke="var(--ink-faint, #a5adba)" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>
+      <polygon points="164,252 155.8,249.8 157,256.8" fill="var(--ink-faint, #a5adba)"/>
+      <text x="128" y="250" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">动量</text>
+
+      <!-- 合成步 (44,286) -> (164,252) 冲过头 -->
+      <line x1="44" y1="286" x2="159" y2="253.5" stroke="var(--rose, #f0adad)" stroke-width="2.1"/>
+      <polygon points="164,252 154.8,251 156.8,257.8" fill="var(--rose, #f0adad)"/>
+      <text x="200" y="264" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">刹车滞后</text>
+      <text x="200" y="279" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">易冲过头</text>
+      <text x="127" y="306" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">先算 ∇L(θₜ)，再叠加历史动量</text>
+    </g>
+
+    <g id="nag-panel">
+      <rect x="256" y="216" width="234" height="100" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.55"/>
+      <text x="373" y="235" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">NAG：前瞻落点算梯度</text>
+
+      <!-- θ_t 在 (290, 286) -->
+      <circle cx="290" cy="286" r="3" fill="var(--track-ink, #eeeae1)"/>
+      <text x="280" y="290" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-soft, #c4c9d2)">θₜ</text>
+
+      <!-- 先走动量步到前瞻点 θ̃ (366, 260) -->
+      <line x1="290" y1="286" x2="361" y2="261.8" stroke="var(--ink-faint, #a5adba)" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>
+      <polygon points="366,260 357,259.2 359.3,265.8" fill="var(--ink-faint, #a5adba)"/>
+      <circle cx="366" cy="260" r="3" fill="var(--panel, #151b25)" stroke="var(--teal, #90d7c2)" stroke-width="1.6"/>
+      <text x="378" y="257" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--teal, #90d7c2)">θ̃</text>
+      <text x="326" y="263" text-anchor="middle" font-size="10" fill="var(--ink-faint, #a5adba)">先走动量</text>
+
+      <!-- 在 θ̃ 处反向修正梯度 (366,260) -> (356,284) -->
+      <line x1="366" y1="260" x2="358" y2="279.5" stroke="var(--teal, #90d7c2)" stroke-width="1.9"/>
+      <polygon points="356,284 362.5,277.6 356,275" fill="var(--teal, #90d7c2)"/>
+
+      <!-- 合成步 (290,286) -> (356,284) 稳准落地 -->
+      <line x1="290" y1="286" x2="351" y2="284.2" stroke="var(--amber, #e0bb7e)" stroke-width="2.2"/>
+      <polygon points="356,284 347.5,280.6 347.7,287.8" fill="var(--amber, #e0bb7e)"/>
+      <text x="430" y="268" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--teal, #90d7c2)">提前感知反向</text>
+      <text x="430" y="283" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">及时压低超调</text>
+      <text x="373" y="306" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">在落点 θ̃ 算 ∇L(θ̃)，提前修正方向</text>
+    </g>
+  </svg>
+  <figcaption>病态曲率与动量示意：同一狭长椭圆山谷上，Momentum 在短轴正负相消、长轴同号加速；NAG 进一步在前瞻落点 θ̃ 处计算梯度，提前刹车减少超调。</figcaption>
+</figure>
+
 <h3 class="sub"><span class="tag">理论</span> NAG 的最优性保证</h3>
 
 <p>Heavy-ball 的 O(√κ) 只对二次型有严格保证。NAG 则不同——Nesterov (1983) 证明了 <strong>NAG 在所有光滑强凸函数类上都能达到 O(√κ)</strong>，而且这个速率是一阶方法（只用梯度信息）的<em>理论下界</em>（Nesterov 信息下界定理）——无论多聪明的算法，用一阶梯度也做不得更快。NAG 的前瞻机制，本质上是在捕捉这个理论下界。</p>
