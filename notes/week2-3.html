@@ -161,81 +161,159 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   </div>
 
   <figure class="note-figure">
-    <svg viewBox="0 0 480 264" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rope-geom-title rope-geom-desc">
-      <title id="rope-geom-title">RoPE 几何示意图：复平面相对夹角不变性与高低频表盘外推盲区</title>
-      <desc id="rope-geom-desc">左侧展示单个二维平面上的旋转位置编码：向量 qₘ 按绝对位置旋转 mθ，向量 kₙ 按绝对位置旋转 nθ，旋转保持两者模长不变，点积所依赖的夹角仅剩相对位移 (n−m)θ。右侧对比 d=64、L=512 训练长度下的两个频率表盘：高频维 i=0 转满 81.5 圈，圆周上每个角度均已见过，可自然外推；低频维 i=31 仅扫过 0.011 圈即 3.9° 的极小扇区，其余圆周均为未训练盲区，超长上下文即越界。</desc>
+    <svg viewBox="0 0 500 328" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rope-subspace-title rope-subspace-desc">
+      <title id="rope-subspace-title">RoPE 示意图：d 维向量切分为二维子空间并按不同频率独立旋转</title>
+      <desc id="rope-subspace-desc">上部展示 d=64 维投影向量 W_{q,k}xₘ 被切分为 32 个互不干扰的二维对，如第 0 对 (x₀,x₁)、第 16 对 (x₃₂,x₃₃) 与第 31 对 (x₆₂,x₆₃)。中部展示每个二维对在各自的二维坐标平面内做正交旋转：虚线为原坐标轴与原向量，着色旋转框与实线箭头为旋转 mθᵢ 后的结果。高频对 i=0 每步旋转快、分辨近邻；中频对 i=16 转速适中、分辨段落；低频对 i=31 极慢，在长度 L=512 内仅转 3.9°。底部说明各子空间合成为分块对角旋转矩阵 Rₘ，点积时 RₘᵀRₙ 抵消绝对位置，仅保留相对位移 R_{n−m}。</desc>
 
-      <!-- 左盘：复平面相对夹角不变 -->
-      <g id="rope-angle">
-        <rect x="10" y="10" width="222" height="244" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
-        <text x="121" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">相对夹角不变</text>
-        <text x="121" y="49" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">各转绝对角，夹角只剩 (n−m)θ</text>
+      <!-- 上部：d 维向量切分为 d/2 个二维对 -->
+      <g id="vector-slice">
+        <text x="250" y="20" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--track-ink, #eeeae1)">将 d 维向量 W<tspan baseline-shift="sub" font-size="9.5">q,k</tspan>x<tspan baseline-shift="sub" font-size="9.5">m</tspan> 切成 d/2 个二维对（各对独立旋转）</text>
 
-        <!-- 十字参考轴与等长圆 -->
-        <line x1="48" y1="146" x2="196" y2="146" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
-        <line x1="121" y1="74" x2="121" y2="218" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
-        <circle cx="121" cy="146" r="62" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.3" stroke-dasharray="4 3" stroke-opacity="0.55"/>
+        <!-- 向量外框 -->
+        <rect x="40" y="30" width="420" height="36" rx="5" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1.2"/>
 
-        <!-- 相对夹角扇区：25° 到 80° (半径 62) -->
-        <!-- 25°: (121 + 56.2, 146 - 26.2) = (177.2, 119.8); 80°: (121 + 10.8, 146 - 61.1) = (131.8, 84.9) -->
-        <path d="M 121 146 L 177.2 119.8 A 62 62 0 0 0 131.8 84.9 Z" fill="var(--amber-soft, #342a1e)" fill-opacity="0.78"/>
-        <!-- 相对夹角弧线 r=32: 25° -> (150.0, 132.5), 80° -> (126.6, 114.5) -->
-        <path d="M 150.0 132.5 A 32 32 0 0 0 126.6 114.5" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="2.1"/>
-        <!-- mθ 弧线 r=22: 0° -> (143, 146), 25° -> (140.9, 136.7) -->
-        <path d="M 143 146 A 22 22 0 0 0 140.9 136.7" fill="none" stroke="var(--indigo, #b5c7fa)" stroke-width="1.6"/>
+        <!-- Pair 0 (高频, 青绿) -->
+        <rect x="44" y="34" width="110" height="28" rx="3.5" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+        <line x1="99" y1="34" x2="99" y2="62" stroke="var(--teal, #90d7c2)" stroke-width="1" stroke-opacity="0.45" stroke-dasharray="2 2"/>
+        <text x="71.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--teal, #90d7c2)">x₀</text>
+        <text x="126.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--teal, #90d7c2)">x₁</text>
 
-        <!-- 向量 q_m (25°, 靛蓝) -->
-        <line x1="121" y1="146" x2="172.7" y2="121.9" stroke="var(--indigo, #b5c7fa)" stroke-width="2.2"/>
-        <polygon points="177.2,119.8 167.4,119.9 170.8,127.2" fill="var(--indigo, #b5c7fa)"/>
+        <!-- 省略号 1 -->
+        <text x="174" y="52" text-anchor="middle" font-size="14" fill="var(--ink-faint, #a5adba)">···</text>
 
-        <!-- 向量 k_n (80°, 青绿) -->
-        <line x1="121" y1="146" x2="130.9" y2="89.8" stroke="var(--teal, #90d7c2)" stroke-width="2.2"/>
-        <polygon points="131.8,84.9 126.3,93.1 134.2,94.5" fill="var(--teal, #90d7c2)"/>
+        <!-- Pair 16 (中频, 靛蓝) -->
+        <rect x="195" y="34" width="110" height="28" rx="3.5" fill="var(--indigo-soft, #202b46)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.3"/>
+        <line x1="250" y1="34" x2="250" y2="62" stroke="var(--indigo, #b5c7fa)" stroke-width="1" stroke-opacity="0.45" stroke-dasharray="2 2"/>
+        <text x="222.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--indigo, #b5c7fa)">x₃₂</text>
+        <text x="277.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--indigo, #b5c7fa)">x₃₃</text>
 
-        <!-- 原点 -->
-        <circle cx="121" cy="146" r="2.6" fill="var(--track-ink, #eeeae1)"/>
+        <!-- 省略号 2 -->
+        <text x="326" y="52" text-anchor="middle" font-size="14" fill="var(--ink-faint, #a5adba)">···</text>
 
-        <!-- 标签 -->
-        <text x="193" y="121" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--indigo, #b5c7fa)">qₘ</text>
-        <text x="135" y="77" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--teal, #90d7c2)">kₙ</text>
-        <text x="158" y="142" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--indigo, #b5c7fa)">mθ</text>
-        <text x="160" y="103" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">(n−m)θ</text>
-        <text x="121" y="236" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">RᵀR = I：旋转不改变向量长度</text>
+        <!-- Pair 31 (低频, 暗金) -->
+        <rect x="346" y="34" width="110" height="28" rx="3.5" fill="var(--amber-soft, #342a1e)" stroke="var(--amber, #e0bb7e)" stroke-width="1.3"/>
+        <line x1="401" y1="34" x2="401" y2="62" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.45" stroke-dasharray="2 2"/>
+        <text x="373.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--amber, #e0bb7e)">x₆₂</text>
+        <text x="428.5" y="52" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--amber, #e0bb7e)">x₆₃</text>
+
+        <!-- 下行投影连线 -->
+        <line x1="99" y1="66" x2="88" y2="88" stroke="var(--teal, #90d7c2)" stroke-width="1.5"/>
+        <polygon points="86,93 85,84.5 92.5,87.5" fill="var(--teal, #90d7c2)"/>
+
+        <line x1="250" y1="66" x2="250" y2="88" stroke="var(--indigo, #b5c7fa)" stroke-width="1.5"/>
+        <polygon points="250,93 246,85 254,85" fill="var(--indigo, #b5c7fa)"/>
+
+        <line x1="401" y1="66" x2="412" y2="88" stroke="var(--amber, #e0bb7e)" stroke-width="1.5"/>
+        <polygon points="414,93 407.5,87.5 415,84.5" fill="var(--amber, #e0bb7e)"/>
       </g>
 
-      <!-- 右盘：多频率表盘与低频外推盲区 (d=64, L=512) -->
-      <g id="rope-dials">
-        <rect x="244" y="10" width="226" height="244" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
-        <text x="357" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">高低频表盘（L=512）</text>
-        <text x="357" y="49" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">训练长度内各维扫过的圆周</text>
+      <!-- 中部：三个独立的 2D 旋转子空间（原坐标系 -> 旋转后坐标系与向量） -->
 
-        <!-- 高频表盘 i=0：cx=301, cy=134, r=36 -->
-        <text x="301" y="84" text-anchor="middle" font-size="12" font-weight="650" fill="var(--teal, #90d7c2)">高频 i=0</text>
-        <circle cx="301" cy="134" r="36" fill="var(--teal-soft, #162d2b)" fill-opacity="0.85" stroke="var(--teal, #90d7c2)" stroke-width="2.2"/>
-        <!-- 旋转方向提示小箭头 -->
-        <path d="M 326.5 108.5 A 36 36 0 0 0 301 98" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="2.4"/>
-        <polygon points="299,98 306.5,94.2 306.5,101.8" fill="var(--teal, #90d7c2)"/>
-        <text x="301" y="138" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12.5" font-weight="700" fill="var(--teal, #90d7c2)">81.5 圈</text>
-        <text x="301" y="191" text-anchor="middle" font-size="11.5" fill="var(--ink-soft, #c4c9d2)">全圆周已见过</text>
-        <text x="301" y="208" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">天生可外推</text>
+      <!-- 子空间 1：i=0 高频（旋转角 52°） -->
+      <g id="subspace-0">
+        <rect x="10" y="96" width="154" height="172" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="87" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--teal, #90d7c2)">子空间 0 · 高频</text>
+        <text x="87" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₀ = 1.0（转得快）</text>
 
-        <!-- 低频表盘 i=31：cx=413, cy=134, r=36 -->
-        <text x="413" y="84" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">低频 i=31</text>
-        <!-- 未训练盲区虚线圆 -->
-        <circle cx="413" cy="134" r="36" fill="none" stroke="var(--ink-faint, #a5adba)" stroke-width="1.5" stroke-dasharray="4 3" stroke-opacity="0.7"/>
-        <!-- 3.9° 极窄扇区（视觉微扩至约 11° 以便识别，精确标注 3.9°） -->
-        <path d="M 413 134 L 449 134 A 36 36 0 0 0 448.3 127.1 Z" fill="var(--amber, #e0bb7e)" fill-opacity="0.88"/>
-        <line x1="413" y1="134" x2="449" y2="134" stroke="var(--amber, #e0bb7e)" stroke-width="1.8"/>
-        <circle cx="413" cy="134" r="2.2" fill="var(--track-ink, #eeeae1)"/>
-        <text x="441" y="119" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">3.9°</text>
-        <text x="408" y="152" text-anchor="middle" font-size="10.5" fill="var(--ink-faint, #a5adba)">未见盲区</text>
-        <text x="413" y="191" text-anchor="middle" font-size="11.5" fill="var(--amber, #e0bb7e)">仅 0.011 圈</text>
-        <text x="413" y="208" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">超长即越界</text>
+        <!-- 原坐标平面与虚线轴（原点在 66, 218） -->
+        <rect x="66" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
+        <line x1="66" y1="218" x2="132" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+        <line x1="66" y1="218" x2="66" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
 
-        <text x="357" y="236" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">外推失效集中在低频维的量程边界</text>
+        <!-- 旋转 -52° 后的着色平面与实线新轴 -->
+        <g transform="translate(66 218) rotate(-52)">
+          <rect x="0" y="-58" width="58" height="58" fill="var(--teal-soft, #162d2b)" fill-opacity="0.72"/>
+          <line x1="0" y1="0" x2="64" y2="0" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="0" y2="-64" stroke="var(--teal, #90d7c2)" stroke-width="1.3"/>
+          <!-- 旋转后的向量（原角度 22°，现随平面转到 74°） -->
+          <line x1="0" y1="0" x2="50" y2="-20" stroke="var(--teal, #90d7c2)" stroke-width="2.3"/>
+          <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--teal, #90d7c2)"/>
+        </g>
+
+        <!-- 原向量（未旋转，22°：55*cos22=51, 55*sin22=20.6） -->
+        <line x1="66" y1="218" x2="115" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
+        <circle cx="117" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
+
+        <!-- 角度弧线 0° -> 52° (r=26) -->
+        <path d="M 92 218 A 26 26 0 0 0 82 197.5" fill="none" stroke="var(--teal, #90d7c2)" stroke-width="1.7"/>
+        <text x="108" y="211" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--teal, #90d7c2)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₀</text>
+        <circle cx="66" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
+
+        <text x="87" y="256" text-anchor="middle" font-size="11" fill="var(--ink-soft, #c4c9d2)">周期 ~6 词 · 辨近邻</text>
+      </g>
+
+      <!-- 子空间 2：i=16 中频（旋转角 24°） -->
+      <g id="subspace-16">
+        <rect x="173" y="96" width="154" height="172" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="250" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--indigo, #b5c7fa)">子空间 16 · 中频</text>
+        <text x="250" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₁₆ = 0.01（中速）</text>
+
+        <!-- 原坐标平面与虚线轴（原点在 226, 218） -->
+        <rect x="226" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
+        <line x1="226" y1="218" x2="292" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+        <line x1="226" y1="218" x2="226" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+
+        <!-- 旋转 -24° 后的着色平面与实线新轴 -->
+        <g transform="translate(226 218) rotate(-24)">
+          <rect x="0" y="-58" width="58" height="58" fill="var(--indigo-soft, #202b46)" fill-opacity="0.72"/>
+          <line x1="0" y1="0" x2="64" y2="0" stroke="var(--indigo, #b5c7fa)" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="0" y2="-64" stroke="var(--indigo, #b5c7fa)" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="50" y2="-20" stroke="var(--indigo, #b5c7fa)" stroke-width="2.3"/>
+          <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--indigo, #b5c7fa)"/>
+        </g>
+
+        <!-- 原向量（未旋转，22°） -->
+        <line x1="226" y1="218" x2="275" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
+        <circle cx="277" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
+
+        <!-- 角度弧线 0° -> 24° (r=32) -->
+        <path d="M 258 218 A 32 32 0 0 0 255.2 205" fill="none" stroke="var(--indigo, #b5c7fa)" stroke-width="1.7"/>
+        <text x="278" y="213" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--indigo, #b5c7fa)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₁₆</text>
+        <circle cx="226" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
+
+        <text x="250" y="256" text-anchor="middle" font-size="11" fill="var(--ink-soft, #c4c9d2)">周期 ~628 词 · 辨段落</text>
+      </g>
+
+      <!-- 子空间 3：i=31 低频（旋转角 7°，示意极慢） -->
+      <g id="subspace-31">
+        <rect x="336" y="96" width="154" height="172" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="413" y="116" text-anchor="middle" font-size="12" font-weight="650" fill="var(--amber, #e0bb7e)">子空间 31 · 低频</text>
+        <text x="413" y="132" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">θ₃₁ = 1.3e-4（极慢）</text>
+
+        <!-- 原坐标平面与虚线轴（原点在 384, 218） -->
+        <rect x="384" y="160" width="58" height="58" fill="var(--ink-faint, #a5adba)" fill-opacity="0.06"/>
+        <line x1="384" y1="218" x2="450" y2="218" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+        <line x1="384" y1="218" x2="384" y2="152" stroke="var(--ink-faint, #a5adba)" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+
+        <!-- 旋转 -7° 后的着色平面与实线新轴 -->
+        <g transform="translate(384 218) rotate(-7)">
+          <rect x="0" y="-58" width="58" height="58" fill="var(--amber-soft, #342a1e)" fill-opacity="0.72"/>
+          <line x1="0" y1="0" x2="64" y2="0" stroke="var(--amber, #e0bb7e)" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="0" y2="-64" stroke="var(--amber, #e0bb7e)" stroke-width="1.3"/>
+          <line x1="0" y1="0" x2="50" y2="-20" stroke="var(--amber, #e0bb7e)" stroke-width="2.3"/>
+          <polygon points="55,-22 45.5,-22.2 48.2,-15.2" fill="var(--amber, #e0bb7e)"/>
+        </g>
+
+        <!-- 原向量（未旋转，22°） -->
+        <line x1="384" y1="218" x2="433" y2="198" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
+        <circle cx="435" cy="197.4" r="2.6" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
+
+        <!-- 微小角度标注 -->
+        <path d="M 424 218 A 40 40 0 0 0 423.7 213.1" fill="none" stroke="var(--amber, #e0bb7e)" stroke-width="1.8"/>
+        <text x="444" y="213" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="3.5">mθ₃₁</text>
+        <circle cx="384" cy="218" r="2.3" fill="var(--track-ink, #eeeae1)"/>
+
+        <text x="413" y="256" text-anchor="middle" font-size="11" fill="var(--amber, #e0bb7e)">L=512 仅 3.9° · 外推瓶颈</text>
+      </g>
+
+      <!-- 底部收束条：分块对角矩阵与相对位移性质 -->
+      <g id="rope-summary">
+        <rect x="10" y="278" width="480" height="40" rx="6" fill="var(--amber-soft, #342a1e)" fill-opacity="0.55" stroke="var(--amber, #e0bb7e)" stroke-width="1.1"/>
+        <text x="250" y="295" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">Rₘ = diag(R(mθ₀), …, R(mθ₃₁))　⇒　qₘᵀkₙ 中 RₘᵀRₙ = Rₙ₋ₘ</text>
+        <text x="250" y="311" text-anchor="middle" font-size="11" fill="var(--ink-soft, #c4c9d2)">虚线为原向量，实线为旋转后向量：各二维对只在同一子空间内保长旋转，点积时绝对位置相消</text>
       </g>
     </svg>
-    <figcaption>RoPE 几何示意：左图示绝对旋转如何让夹角只依赖相对位移 (n−m)θ 且保持模长不变；右图示 L=512 时高频维已转满圆周，而低频维仅扫过 3.9° 扇区，成为长文本外推瓶颈。</figcaption>
+    <figcaption>RoPE 示意图：d 维向量被切分为 d/2 个二维子空间，各子空间按不同频率 θᵢ 独立旋转 mθᵢ；高频辨近邻、低频辨远距（L=512 时仅转 3.9°），点积时仅剩相对位移 n−m。</figcaption>
   </figure>
 
   <h3 class="sub" data-t="qa"><span class="tag">答问</span>三个会被追问的点</h3>
