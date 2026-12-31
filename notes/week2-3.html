@@ -774,6 +774,145 @@ y = x * cos + rotate_half(x) * sin        # 与矩阵乘等价</code></pre>
   </div></div>
   <p class="note"><b>关键</b>：投影不是可逆的——每次都在丢掉一个方向上的分量，连乘 L 次之后，能穿过的梯度方向越来越少。<b>注意由此得到的结论是梯度范数随深度"变化"，不是简单的"衰减"</b>——Xiong et al. 2020 的定量结果是初始化时梯度范数随深度<b>快速增长</b>。</p>
 
+  <figure class="note-figure">
+    <svg viewBox="0 0 500 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="preln-geom-title preln-geom-desc">
+      <title id="preln-geom-title">Post-LN 与 Pre-LN 的信号主干及前向残差几何对比</title>
+      <desc id="preln-geom-desc">左右两栏分别对比 Post-LN 与 Pre-LN。上半区为结构信号流：Post-LN 将 LN 放在残差相加后的主干上，反向梯度每层都被 J_LN 投影，不存在恒等主干；Pre-LN 将 LN 移入子层支路，主干保持畅通，反向存在直达底层的恒等通路 I。下半区以 r=‖f‖/‖h‖=3 的二维向量加法实例化前向过程：Post-LN 将和向量 h+f 强行拉回半径为 1 的单位圆，使原残差 h 的分量被压缩至 31.6%；Pre-LN 不对总和做归一化，h 分量 100% 完整保留，仅由子层输入处的 LN 控制增量尺度。</desc>
+
+      <!-- ================= 左栏：Post-LN ================= -->
+      <g id="col-postln">
+        <rect x="10" y="10" width="234" height="336" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+        <text x="127" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--rose, #f0adad)">Post-LN：LN 卡在主干上</text>
+
+        <!-- 上半区：信号主干与被阻断的反向梯度 -->
+        <!-- 反向梯度（左侧虚线玫瑰红，被 LN 投影） -->
+        <line x1="48" y1="52" x2="48" y2="164" stroke="var(--rose, #f0adad)" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <polygon points="48,170 44.2,162 51.8,162" fill="var(--rose, #f0adad)"/>
+        <text x="30" y="106" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">反向</text>
+        <text x="30" y="120" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10" fill="var(--rose, #f0adad)">×J</text>
+
+        <!-- 前向残差主干 (x = 84) -->
+        <text x="84" y="176" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--ink-soft, #c4c9d2)">hₗ₋₁</text>
+        <line x1="84" y1="163" x2="84" y2="117" stroke="var(--indigo, #b5c7fa)" stroke-width="2"/>
+        <!-- 支路 f(·) -->
+        <path d="M 84 152 L 158 152 L 158 140" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+        <rect x="132" y="114" width="52" height="26" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)" stroke-width="1.2"/>
+        <text x="158" y="131" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--ink, #e6e5e2)">f(·)</text>
+        <path d="M 158 114 L 158 106 L 98 106" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+        <polygon points="94,106 101,102.5 101,109.5" fill="var(--ink-soft, #c4c9d2)"/>
+
+        <!-- 加号节点 -->
+        <circle cx="84" cy="106" r="9.5" fill="var(--code-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.5"/>
+        <text x="84" y="110" text-anchor="middle" font-size="13" font-weight="700" fill="var(--track-ink, #eeeae1)">+</text>
+
+        <!-- 主干上的 LN 关卡 -->
+        <line x1="84" y1="96" x2="84" y2="85" stroke="var(--rose, #f0adad)" stroke-width="2"/>
+        <rect x="58" y="63" width="52" height="22" rx="4" fill="var(--rose-soft, #36252d)" stroke="var(--rose, #f0adad)" stroke-width="1.5"/>
+        <text x="84" y="78" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--rose, #f0adad)">LN</text>
+        <line x1="84" y1="63" x2="84" y2="54" stroke="var(--rose, #f0adad)" stroke-width="2"/>
+        <text x="84" y="48" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--ink-soft, #c4c9d2)">hₗ</text>
+        <text x="166" y="78" text-anchor="middle" font-size="10.5" fill="var(--rose, #f0adad)">卡住主干</text>
+
+        <text x="127" y="191" text-anchor="middle" font-size="11" fill="var(--rose, #f0adad)">反向无恒等项：梯度连乘 ∏ J_LN</text>
+
+        <!-- 分隔线 -->
+        <line x1="24" y1="201" x2="230" y2="201" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.7"/>
+
+        <!-- 下半区：前向二维向量投影（r = ‖f‖/‖h‖ = 3） -->
+        <text x="127" y="217" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">前向几何（设 r = ‖f‖/‖h‖ = 3）</text>
+
+        <!-- 单位圆弧 r=32，圆心 (46, 320) -->
+        <path d="M 78 320 A 32 32 0 0 0 46 288" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.3" stroke-dasharray="3.5 2.5"/>
+        <!-- 原残差 h (长 32) -->
+        <line x1="46" y1="320" x2="74" y2="320" stroke="var(--indigo, #b5c7fa)" stroke-width="2.2"/>
+        <polygon points="78,320 71,316.5 71,323.5" fill="var(--indigo, #b5c7fa)"/>
+        <text x="62" y="335" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--indigo, #b5c7fa)">h</text>
+
+        <!-- 子层增量 f (长 84，约 2.6x~3x 示意) -->
+        <line x1="78" y1="320" x2="78" y2="240" stroke="var(--rose, #f0adad)" stroke-width="1.5" stroke-dasharray="3.5 2.5" stroke-opacity="0.8"/>
+        <polygon points="78,236 74.8,243 81.2,243" fill="var(--rose, #f0adad)" fill-opacity="0.8"/>
+        <text x="99" y="274" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--rose, #f0adad)">f (r=3)</text>
+
+        <!-- 和向量 h+f（虚线） -->
+        <line x1="46" y1="320" x2="78" y2="236" stroke="var(--ink-faint, #a5adba)" stroke-width="1.2" stroke-dasharray="3 2.5"/>
+        <text x="96" y="241" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--ink-faint, #a5adba)">h+f</text>
+
+        <!-- LN 拉回单位圆后的向量：方向 (32, -84)，单位化后约 (11.4, -29.9) -> (57.4, 290.1) -->
+        <line x1="46" y1="320" x2="55.8" y2="294.3" stroke="var(--rose, #f0adad)" stroke-width="2.4"/>
+        <polygon points="57.4,290.1 51.6,295.4 58.3,297.9" fill="var(--rose, #f0adad)"/>
+        <!-- 投影回 h 轴的垂线 -->
+        <line x1="57.4" y1="290.1" x2="57.4" y2="320" stroke="var(--rose, #f0adad)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="46" cy="320" r="2.2" fill="var(--track-ink, #eeeae1)"/>
+
+        <!-- 右侧说明 -->
+        <text x="176" y="286" text-anchor="middle" font-size="11.5" fill="var(--rose, #f0adad)">LN 强行拉回单位圆</text>
+        <text x="176" y="304" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--rose, #f0adad)">h 仅剩 31.6%</text>
+        <text x="176" y="322" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">残差方向被淹没</text>
+      </g>
+
+      <!-- ================= 右栏：Pre-LN ================= -->
+      <g id="col-preln">
+        <rect x="256" y="10" width="234" height="336" rx="7" fill="var(--panel, #151b25)" stroke="var(--amber, #e0bb7e)" stroke-width="1" stroke-opacity="0.6"/>
+        <text x="373" y="32" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">Pre-LN：LN 移入支路</text>
+
+        <!-- 上半区：畅通无阻的残差与反向恒等主干 -->
+        <!-- 反向恒等主干 I（左侧暗金色实线直通） -->
+        <line x1="296" y1="52" x2="296" y2="164" stroke="var(--amber, #e0bb7e)" stroke-width="2.4"/>
+        <polygon points="296,170 291.8,161.5 300.2,161.5" fill="var(--amber, #e0bb7e)"/>
+        <text x="276" y="106" text-anchor="middle" font-size="10.5" font-weight="650" fill="var(--amber, #e0bb7e)">直通</text>
+        <text x="276" y="121" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--amber, #e0bb7e)">I</text>
+
+        <!-- 前向残差主干 (x = 330，全程无 LN 阻挡) -->
+        <text x="330" y="176" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--ink-soft, #c4c9d2)">hₗ₋₁</text>
+        <line x1="330" y1="163" x2="330" y2="83" stroke="var(--amber, #e0bb7e)" stroke-width="2.4"/>
+        <circle cx="330" cy="72" r="9.5" fill="var(--code-bg, #0d131c)" stroke="var(--amber, #e0bb7e)" stroke-width="1.6"/>
+        <text x="330" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--track-ink, #eeeae1)">+</text>
+        <line x1="330" y1="62" x2="330" y2="54" stroke="var(--amber, #e0bb7e)" stroke-width="2.4"/>
+        <text x="330" y="48" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--ink-soft, #c4c9d2)">hₗ</text>
+
+        <!-- 支路：先 LN 再 f(·) -->
+        <path d="M 330 156 L 410 156 L 410 148" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+        <rect x="384" y="126" width="52" height="22" rx="4" fill="var(--teal-soft, #162d2b)" stroke="var(--teal, #90d7c2)" stroke-width="1.4"/>
+        <text x="410" y="141" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--teal, #90d7c2)">LN</text>
+        <line x1="410" y1="126" x2="410" y2="117" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+        <rect x="384" y="93" width="52" height="24" rx="4" fill="var(--code-bg, #0d131c)" stroke="var(--rule, #303845)" stroke-width="1.2"/>
+        <text x="410" y="109" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--ink, #e6e5e2)">f(·)</text>
+        <path d="M 410 93 L 410 72 L 344 72" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+        <polygon points="340,72 347,68.5 347,75.5" fill="var(--ink-soft, #c4c9d2)"/>
+
+        <text x="373" y="191" text-anchor="middle" font-size="11" font-weight="650" fill="var(--amber, #e0bb7e)">恒等主干：反向含系数为 1 的 I 项</text>
+
+        <!-- 分隔线 -->
+        <line x1="270" y1="201" x2="476" y2="201" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.7"/>
+
+        <!-- 下半区：前向二维向量合成（无和后投影） -->
+        <text x="373" y="217" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">前向几何（h 原封不动 + 增量）</text>
+
+        <!-- 原残差 h (长 36，完整保留) -->
+        <line x1="280" y1="320" x2="312" y2="320" stroke="var(--indigo, #b5c7fa)" stroke-width="2.4"/>
+        <polygon points="316,320 309,316.5 309,323.5" fill="var(--indigo, #b5c7fa)"/>
+        <text x="298" y="335" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--indigo, #b5c7fa)">h</text>
+
+        <!-- 支路增量 f(LN(h)) (长 46，输入尺度被 LN 钉住) -->
+        <line x1="316" y1="320" x2="316" y2="278" stroke="var(--teal, #90d7c2)" stroke-width="1.8" stroke-dasharray="3.5 2.5"/>
+        <polygon points="316,274 312.8,281 319.2,281" fill="var(--teal, #90d7c2)"/>
+        <text x="334" y="264" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" fill="var(--teal, #90d7c2)">f(LN(h))</text>
+
+        <!-- 合成输出 h + f(LN(h))（暗金色实线，不投影回单位圆） -->
+        <line x1="280" y1="320" x2="313.2" y2="277.6" stroke="var(--amber, #e0bb7e)" stroke-width="2.5"/>
+        <polygon points="316,274 308.6,277.7 314.5,282.3" fill="var(--amber, #e0bb7e)"/>
+        <text x="282" y="292" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.5" font-weight="700" fill="var(--amber, #e0bb7e)">h+f</text>
+        <circle cx="280" cy="320" r="2.2" fill="var(--track-ink, #eeeae1)"/>
+
+        <!-- 右侧说明 -->
+        <text x="422" y="286" text-anchor="middle" font-size="11.5" fill="var(--amber, #e0bb7e)">不做和后归一化</text>
+        <text x="422" y="304" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12" font-weight="700" fill="var(--amber, #e0bb7e)">h 保留 100%</text>
+        <text x="422" y="322" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">末层补 Final LN</text>
+      </g>
+    </svg>
+    <figcaption>Post-LN 与 Pre-LN 对比：挪动 LN 位置既在反向释放出系数为 1 的恒等主干 I，也在前向避免了单位圆投影对原残差 h 的稀释。</figcaption>
+  </figure>
+
   <div class="grid" style="margin-top:22px">
     <div class="row" data-t="edge">
       <div class="k">代价</div>
