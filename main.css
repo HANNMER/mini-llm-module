@@ -287,3 +287,9 @@ a:hover,.active,small{color:var(--gold)}
   html{scroll-behavior:auto}
   .sky,.stars:before,.stars:after,.scroll-cue i{animation:none}
 }
+
+/* Each stop aligns with the top of the viewport. Native scrolling still
+   handles touch, mouse, keyboard and direct links. */
+html{scroll-snap-type:y mandatory}
+[data-section]{scroll-snap-align:start;scroll-snap-stop:always}
+.in-flight .waypoint-rail a.active::before{opacity:.72;transform:scale(.78)}

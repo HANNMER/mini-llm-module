@@ -22,6 +22,7 @@
   if (control) {
     control.onclick = () => {
       paused = !paused;
+      if (paused) syncScroll();
       updateMotionState();
     };
   }
@@ -239,65 +240,104 @@
     });
   }
 
+  // Scroll positions are measured in sections. The camera can cover at most
+  // 1.25 sections per second, even if the browser scrolls several at once.
+  const maxFlightSpeed = 1.25;
+  const easeTime = 0.14;
+  const arrivalTolerance = 0.004;
+  let anchors = [];
+  let scrollProgress = 0;
+  let flightProgress = 0;
+  let presentedScroll;
+  let presentedFlight;
   let phase = 0;
   let last = 0;
   let active = -1;
-  let progress = 0;
   let rafId = null;
 
-  function locate() {
-    const sectionIndex = clamp(sections.findLastIndex(section => section.offsetTop <= scrollY + 1),
-      0, sections.length - 2);
-    const start = sections[sectionIndex].offsetTop;
-    const end = sections[sectionIndex + 1].offsetTop;
-    progress = sectionIndex + clamp((scrollY - start) / (end - start), 0, 1);
-    horizon.style.opacity = 1 - smoothstep(0, .76, progress);
-    horizon.style.transform = `translateY(${Math.min(1, progress) * 32}%)`;
-    heroScatter = clamp(progress * 1.6, 0, 1);
-    canvas.style.opacity = 1 - smoothstep(.18, .54, progress);
-
-    sections.slice(1).forEach((section, index) => {
-      const distance = progress - (index + 1);
-      const fade = 1 - smoothstep(.045, .36, Math.abs(distance));
-      const scene = section.firstElementChild;
-      scene.style.opacity = fade;
-      scene.style.transform = `translateY(${-50 + distance * 74}%)`;
-      scene.style.pointerEvents = fade < .1 ? 'none' : 'auto';
-      backdrops[index + 1].style.opacity = 1 - smoothstep(0, 1, Math.abs(distance));
-    });
-    const nextActive = Math.round(progress);
-    if (active !== nextActive) {
-      active = nextActive;
-      navigation.forEach(link => {
-        const selected = link.hash === '#' + sections[active].id;
-        link.classList.toggle('active', selected);
-        if (selected) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
+  function syncScroll() {
+    const index = clamp(anchors.findLastIndex(anchor => anchor <= scrollY + 1), 0, anchors.length - 2);
+    const start = anchors[index];
+    const end = anchors[index + 1];
+    scrollProgress = index + clamp((scrollY - start) / (end - start), 0, 1);
+    if (paused) {
+      flightProgress = scrollProgress;
+      drawScene(performance.now());
     }
-    starsLayer.style.transform = `translateY(${-30 * progress}px)`;
-    if (paused) render(performance.now());
   }
 
-  function render(now) {
-    const [x, y, zoom, yaw, pitch, roll] = sampleFlight(compact.matches ? phonePath : desktopPath, progress * 2);
+  function presentSection() {
+    const nearest = Math.round(scrollProgress);
+    const arrived = Math.abs(nearest - scrollProgress) <= arrivalTolerance
+      && flightProgress === scrollProgress;
+    document.body.classList.toggle('in-flight', !arrived);
+    if (nearest === active || !arrived) return;
+    active = nearest;
+    navigation.forEach(link => {
+      const selected = link.hash === '#' + sections[active].id;
+      link.classList.toggle('active', selected);
+      if (selected) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  function updatePresentation() {
+    if (scrollProgress === presentedScroll && flightProgress === presentedFlight) return;
+    presentedScroll = scrollProgress;
+    presentedFlight = flightProgress;
+    horizon.style.opacity = 1 - smoothstep(0, .76, flightProgress);
+    horizon.style.transform = `translateY(${Math.min(1, flightProgress) * 32}%)`;
+    heroScatter = clamp(scrollProgress * 1.6, 0, 1);
+    canvas.style.opacity = 1 - smoothstep(.18, .54, scrollProgress);
+
+    for (let index = 1; index < sections.length; index++) {
+      const distance = scrollProgress - index;
+      const inView = 1 - smoothstep(.04, .35, Math.abs(distance));
+      const arrival = 1 - smoothstep(.02, .27, Math.abs(flightProgress - index));
+      const scene = sections[index].firstElementChild;
+      const opacity = inView * arrival;
+      scene.style.opacity = opacity;
+      scene.style.transform = `translateY(${-50 + distance * 74}%)`;
+      scene.style.pointerEvents = opacity < .8 ? 'none' : 'auto';
+      backdrops[index].style.opacity = 1 - smoothstep(0, 1, Math.abs(flightProgress - index));
+    }
+    presentSection();
+    starsLayer.style.transform = `translateY(${-30 * flightProgress}px)`;
+  }
+
+  function drawScene(now) {
+    updatePresentation();
+    const [x, y, zoom, yaw, pitch, roll] = sampleFlight(
+      compact.matches ? phonePath : desktopPath, flightProgress * 2
+    );
     const t = phase / 1000;
     window.showShip(
-      x + 1.1 * Math.sin(t * .43), y + .84 * Math.sin(t * .63), zoom,
-      yaw + .069 * Math.sin(t * .47), pitch + .044 * Math.sin(t * .55),
-      roll + .05 * Math.sin(t * .47), now, progress, paused
+      x + .60 * Math.sin(t * .43), y + .46 * Math.sin(t * .63), zoom,
+      yaw + .04 * Math.sin(t * .47), pitch + .025 * Math.sin(t * .55),
+      roll + .03 * Math.sin(t * .47), now, flightProgress, paused
     );
-    if (progress < .55) drawHero(now);
+    if (scrollProgress < .55) drawHero(now);
   }
 
   function loop(now) {
     rafId = null;
     if (document.hidden || paused) return;
     if (now - last >= 32) {
-      phase += Math.min(70, now - last);
+      const elapsed = Math.min(70, now - last);
+      const seconds = elapsed / 1000;
+      const difference = scrollProgress - flightProgress;
+      const maxStep = maxFlightSpeed * seconds;
+
+      if (Math.abs(difference) <= Math.min(arrivalTolerance, maxStep)) {
+        flightProgress = scrollProgress;
+      } else {
+        const easedStep = difference * (1 - Math.exp(-seconds / easeTime));
+        flightProgress += clamp(easedStep, -maxStep, maxStep);
+      }
+      phase += elapsed;
       last = now;
       tick++;
-      render(now);
+      drawScene(now);
     }
     startLoop();
   }
@@ -317,13 +357,40 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     buildHeroParticles();
     drawRoute();
-    locate();
-    render(performance.now());
+    anchors = sections.map(section => section.offsetTop);
+    syncScroll();
+    flightProgress = scrollProgress;
+    drawScene(performance.now());
+  }
+
+  // Some browsers treat a large wheel event as a direct position jump and
+  // bypass intermediate snap points. Limit that event to the adjacent stop.
+  function limitWheelJump(event) {
+    if (!event.cancelable || event.ctrlKey || event.shiftKey
+        || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+
+    const current = Math.round(scrollProgress);
+    const direction = Math.sign(event.deltaY);
+    const adjacent = anchors[current + direction];
+    if (adjacent === undefined) return;
+
+    const sectionHeight = Math.abs(adjacent - anchors[current]);
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? sectionHeight : 1;
+    if (Math.abs(event.deltaY * unit) < sectionHeight) return;
+
+    event.preventDefault();
+    window.scrollTo({ top: adjacent, behavior: paused ? 'instant' : 'smooth' });
   }
 
   window.addEventListener('resize', resize);
-  window.addEventListener('scroll', locate, { passive: true });
-  window.addEventListener('ready3d', () => render(performance.now()));
+  window.addEventListener('wheel', limitWheelJump, { passive: false });
+  window.addEventListener('scroll', syncScroll, { passive: true });
+  window.addEventListener('pageshow', () => {
+    syncScroll();
+    flightProgress = scrollProgress;
+    drawScene(performance.now());
+  });
+  window.addEventListener('ready3d', () => drawScene(performance.now()));
   resize();
   updateMotionState();
 })();
