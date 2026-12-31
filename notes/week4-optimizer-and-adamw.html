@@ -622,7 +622,136 @@ k = 0, …, 4　　Oₜ = X₅</div>
 <tr><td>0.001</td><td>0.468</td><td>1</td></tr>
 <tr><td>0</td><td>0</td><td>0</td></tr>
 </tbody></table>
-</div><div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
+</div>
+<figure class="note-figure">
+  <svg viewBox="0 0 480 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="muon-geom-title muon-geom-desc">
+    <title id="muon-geom-title">Muon 几何示意图：单位圆经原始动量与五步近似的映射对比</title>
+    <desc id="muon-geom-desc">几何实例化展示同一算例四个奇异方向在原始动量、五步近似与理想正交化下的形变：上半区在主奇异平面上，原始动量将半径为 1 的单位圆压扁为半轴 1 与 0.1 的扁椭圆；经五步 Newton–Schulz 迭代后，奇异方向保持不变，扁椭圆被撑回半轴 0.702 与 0.709 的近似圆，但整体仍明显位于半径 1 的理想正交化虚线圆之内。下半区以一维射线展示另两个正交方向：弱非零方向从 0.001 被明显拉长至 0.468 而未被当作噪声滤除，零奇异值方向在三组结果下均保持在原点 0。</desc>
+
+    <!-- 顶部图例：颜色 + 线型 + 形状三重区分 -->
+    <g id="legend" font-size="12.5">
+      <line x1="28" y1="18" x2="50" y2="18" stroke="var(--indigo, #b5c7fa)" stroke-width="2"/>
+      <circle cx="39" cy="18" r="3.8" fill="var(--svg-bg, #0d131c)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.8"/>
+      <text x="56" y="22.5" fill="var(--ink-soft, #c4c9d2)">原始动量 Bₜ</text>
+
+      <line x1="162" y1="18" x2="184" y2="18" stroke="var(--amber, #e0bb7e)" stroke-width="2.4"/>
+      <polygon points="173,13.2 177.8,18 173,22.8 168.2,18" fill="var(--amber, #e0bb7e)"/>
+      <text x="190" y="22.5" font-weight="650" fill="var(--amber, #e0bb7e)">五步近似 Oₜ</text>
+
+      <line x1="296" y1="18" x2="318" y2="18" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <rect x="303.5" y="14.5" width="7" height="7" rx="1" fill="var(--svg-bg, #0d131c)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.6"/>
+      <text x="324" y="22.5" fill="var(--ink-soft, #c4c9d2)">理想目标 O★ (r=1)</text>
+    </g>
+
+    <!-- 上半区左盘：原始动量 B_t 将单位圆压成 10:1 扁椭圆 -->
+    <g id="panel-orig">
+      <rect x="10" y="34" width="200" height="202" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="110" y="55" text-anchor="middle" font-size="13" font-weight="650" fill="var(--indigo, #b5c7fa)">原始动量 Bₜ</text>
+      <text x="110" y="72" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">主平面压成 10:1 扁椭圆</text>
+
+      <!-- 坐标十字参考线 -->
+      <line x1="42" y1="154" x2="178" y2="154" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+      <line x1="110" y1="86" x2="110" y2="222" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+
+      <!-- 单位圆参考（r = 60 对应数值 1） -->
+      <circle cx="110" cy="154" r="60" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.3" stroke-dasharray="4 3" stroke-opacity="0.55"/>
+
+      <!-- 旋转 -28° 的原始扁椭圆（a=60, b=6） -->
+      <g transform="translate(110 154) rotate(-28)">
+        <ellipse cx="0" cy="0" rx="60" ry="6" fill="var(--indigo-soft, #202b46)" fill-opacity="0.85" stroke="var(--indigo, #b5c7fa)" stroke-width="1.9"/>
+        <!-- 主奇异方向 u1 = 1 -->
+        <line x1="0" y1="0" x2="55" y2="0" stroke="var(--indigo, #b5c7fa)" stroke-width="2.1"/>
+        <polygon points="60,0 51,-4 51,4" fill="var(--indigo, #b5c7fa)"/>
+        <!-- 次奇异方向 u2 = 0.1 -->
+        <line x1="0" y1="0" x2="0" y2="-6" stroke="var(--indigo, #b5c7fa)" stroke-width="2.1"/>
+        <circle cx="0" cy="-6" r="2.6" fill="var(--panel, #151b25)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.6"/>
+        <circle cx="0" cy="0" r="2.3" fill="var(--ink-soft, #c4c9d2)"/>
+      </g>
+
+      <!-- u1 与 u2 标签 -->
+      <text x="168" y="114" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="650" fill="var(--indigo, #b5c7fa)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">u₁: 1</text>
+      <line x1="106" y1="146" x2="88" y2="128" stroke="var(--indigo, #b5c7fa)" stroke-width="1" stroke-opacity="0.7"/>
+      <text x="66" y="124" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--indigo, #b5c7fa)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">u₂: 0.1</text>
+      <text x="172" y="218" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">单位圆 r=1</text>
+    </g>
+
+    <!-- 中间变换箭头：NS5 五步迭代 -->
+    <g id="transform-arrow">
+      <line x1="216" y1="154" x2="255" y2="154" stroke="var(--amber, #e0bb7e)" stroke-width="2.2"/>
+      <polygon points="264,154 254,149 254,159" fill="var(--amber, #e0bb7e)"/>
+      <text x="240" y="140" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="12.5" font-weight="700" fill="var(--amber, #e0bb7e)">NS₅</text>
+      <text x="240" y="172" text-anchor="middle" font-size="11" fill="var(--ink-faint, #a5adba)">方向不变</text>
+    </g>
+
+    <!-- 上半区右盘：五步近似 O_t 撑回近似圆，外圈为理想正交圆 O★ -->
+    <g id="panel-ns5">
+      <rect x="270" y="34" width="200" height="202" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="370" y="55" text-anchor="middle" font-size="13" font-weight="650" fill="var(--amber, #e0bb7e)">五步近似 Oₜ</text>
+      <text x="370" y="72" text-anchor="middle" font-size="11.5" fill="var(--ink-faint, #a5adba)">撑回近似圆，仍小于 r=1</text>
+
+      <!-- 坐标十字参考线 -->
+      <line x1="302" y1="154" x2="438" y2="154" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+      <line x1="370" y1="86" x2="370" y2="222" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+
+      <!-- 理想正交化目标圆 O★ (r = 60 对应数值 1) -->
+      <circle cx="370" cy="154" r="60" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <rect x="408.5" y="192.5" width="7" height="7" rx="1" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.5"/>
+
+      <!-- 同一 -28° 奇异基下的五步近似近圆（a = 60*0.702 = 42.1, b = 60*0.709 = 42.5） -->
+      <g transform="translate(370 154) rotate(-28)">
+        <ellipse cx="0" cy="0" rx="42.1" ry="42.5" fill="var(--amber-soft, #342a1e)" fill-opacity="0.85" stroke="var(--amber, #e0bb7e)" stroke-width="2.1"/>
+        <!-- u1 = 0.702 -->
+        <line x1="0" y1="0" x2="37.2" y2="0" stroke="var(--amber, #e0bb7e)" stroke-width="2.2"/>
+        <polygon points="42.1,0 33.5,-4 33.5,4" fill="var(--amber, #e0bb7e)"/>
+        <!-- u2 = 0.709 -->
+        <line x1="0" y1="0" x2="0" y2="-37.6" stroke="var(--amber, #e0bb7e)" stroke-width="2.2"/>
+        <polygon points="0,-42.5 -4,-33.9 4,-33.9" fill="var(--amber, #e0bb7e)"/>
+        <circle cx="0" cy="0" r="2.3" fill="var(--track-ink, #eeeae1)"/>
+      </g>
+
+      <!-- u1, u2 与理想圆标签 -->
+      <text x="424" y="128" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">0.702</text>
+      <text x="328" y="106" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)" paint-order="stroke" stroke="var(--panel, #151b25)" stroke-width="4" stroke-linejoin="round">0.709</text>
+      <text x="434" y="218" text-anchor="middle" font-size="11" fill="var(--ink-soft, #c4c9d2)">O★: 1</text>
+    </g>
+
+    <!-- 下半区：另两个正交方向（u3 弱非零与 u4 零方向）的一维射线投影 -->
+    <g id="panel-extra-dirs">
+      <rect x="10" y="248" width="460" height="98" rx="7" fill="var(--panel, #151b25)" stroke="var(--rule, #303845)" stroke-width="1"/>
+      <text x="24" y="268" font-size="12" font-weight="650" fill="var(--track-ink, #eeeae1)">另两个正交方向的拉伸（沿各自奇异射线，0 → 1）</text>
+
+      <!-- 刻度参考线 0 与 1 -->
+      <line x1="118" y1="278" x2="118" y2="336" stroke="var(--rule, #303845)" stroke-width="1.2"/>
+      <line x1="398" y1="278" x2="398" y2="336" stroke="var(--rule, #303845)" stroke-width="1" stroke-dasharray="3 3"/>
+
+      <!-- u3 弱非零方向：0.001 -> 0.468 (理想 1) -->
+      <text x="24" y="298" font-size="12" fill="var(--ink-soft, #c4c9d2)">u₃ 弱非零</text>
+      <line x1="118" y1="294" x2="398" y2="294" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4" stroke-dasharray="4 3" stroke-opacity="0.65"/>
+      <!-- 0.468 暗金色拉伸箭头（118 + 0.468 * 280 = 249） -->
+      <rect x="118" y="289" width="131" height="10" rx="2" fill="var(--amber-soft, #342a1e)"/>
+      <line x1="118" y1="294" x2="242" y2="294" stroke="var(--amber, #e0bb7e)" stroke-width="2.5"/>
+      <polygon points="249,294 240,289.5 240,298.5" fill="var(--amber, #e0bb7e)"/>
+      <!-- 原始 0.001 空心圆（紧贴原点） -->
+      <circle cx="120" cy="294" r="3.8" fill="var(--panel, #151b25)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.9"/>
+      <!-- 理想目标 1 空心方框 -->
+      <rect x="394.5" y="290.5" width="7" height="7" rx="1" fill="var(--panel, #151b25)" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.6"/>
+      <text x="136" y="285" font-family="var(--mono, ui-monospace, monospace)" font-size="11" fill="var(--indigo, #b5c7fa)">0.001</text>
+      <text x="256" y="285" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" font-weight="700" fill="var(--amber, #e0bb7e)">0.468</text>
+      <text x="298" y="285" font-size="11" fill="var(--ink-soft, #c4c9d2)">明显放大</text>
+      <text x="412" y="298" font-family="var(--mono, ui-monospace, monospace)" font-size="11.5" fill="var(--ink-soft, #c4c9d2)">1</text>
+
+      <!-- u4 零方向：0 -> 0 (理想 0) -->
+      <text x="24" y="330" font-size="12" fill="var(--ink-soft, #c4c9d2)">u₄ 零方向</text>
+      <line x1="118" y1="326" x2="398" y2="326" stroke="var(--rule, #303845)" stroke-width="1" stroke-opacity="0.55"/>
+      <circle cx="118" cy="326" r="4" fill="var(--panel, #151b25)" stroke="var(--indigo, #b5c7fa)" stroke-width="1.8"/>
+      <polygon points="118,321.5 122.5,326 118,330.5 113.5,326" fill="var(--amber, #e0bb7e)"/>
+      <rect x="114.5" y="322.5" width="7" height="7" rx="1" fill="none" stroke="var(--ink-soft, #c4c9d2)" stroke-width="1.4"/>
+      <text x="134" y="330" font-size="11.5" fill="var(--ink-faint, #a5adba)">0 → 0（零奇异值保持不变）</text>
+    </g>
+  </svg>
+  <figcaption>几何示意：五步迭代不改奇异方向，把 10:1 的扁椭圆撑回近似圆（0.702、0.709）并将 0.001 放大至 0.468，但仍未到达理想单位圆 r=1，零方向保持为 0。</figcaption>
+</figure>
+<div class="insight"><strong>如何理解“软截断”？</strong>前两个方向原本相差 10 倍，五步后强度接近。第三个方向虽未达到 1，却从 0.001 放大到了约 0.468。有限步迭代让足够接近零的值仍然偏小，但不能保证滤掉噪声。</div>
 
 <h3 class="sub"><span class="tag">实践</span> Muon 和 AdamW 怎么分工？</h3>
 <p>以 <code>MuonWithAuxAdam</code> 为例，先按层的用途分组，再检查参数维度。以下是 Transformer 中常用的分法。</p>
